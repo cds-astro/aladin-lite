@@ -1713,17 +1713,6 @@ impl App {
         self.tile_fetcher
             .fetch(self.downloader.clone(), &mut self.layers, &self.camera);
 
-        /*let in_flight = self.downloader.borrow().num_concurrent_requests();
-
-        if self.request_for_new_tiles {
-            // Delays the tile fetching. Limit the number of concurrent fetches and thus the number of tiles
-            // received/to handle simultaneously, which may affect the performance.
-            if in_flight < crate::tile_fetcher::MAX_NUM_TILE_FETCHING {
-                self.look_for_new_tiles()?; // only issues up to (MAX - in_flight) requests
-                self.request_for_new_tiles = false;
-            }
-        }*/
-
         // Poll worker responses — always needed
         self.poll_worker_responses()?;
 

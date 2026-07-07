@@ -47,7 +47,6 @@ export class FileLoaderActionButton extends ActionButton {
         super({
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: uploadIconUrl
             },
             tooltip: options.tooltip,

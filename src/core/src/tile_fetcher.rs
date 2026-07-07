@@ -139,8 +139,8 @@ impl TileFetcherQueue {
     pub fn fetch(
         &mut self,
         downloader: Rc<RefCell<Downloader>>,
-        layers: &mut Layers,
-        camera: &CameraViewPort,
+        _layers: &mut Layers,
+        _camera: &CameraViewPort,
     ) {
         // Delay the fetching w.r.t to the time we look for new tiles
         // this delay has to be less than 200 ms otherwise tile fetch will grow on the queue
@@ -161,17 +161,13 @@ impl TileFetcherQueue {
 
             // If tile queries are delayed, we can recheck if they are
             // still in the viewport as they might be late -> cancelled
-            let cell = query.cell.get_hpx();
+            /*let cell = query.cell.get_hpx();
 
             let cancel_rqwst = if let Some(hips) = layers.get_mut_hips_from_cdid(&query.hips_cdid) {
                 let cfg = hips.get_config();
-                let depth_tile = camera
-                    .get_tile_depth()
-                    .min(cfg.get_max_depth_tile())
-                    .max(cfg.get_min_depth_tile());
                 let frame = cfg.get_frame();
 
-                (depth_tile != cell.depth()) || !camera.intersects_hpx_cell(cell, frame)
+                !camera.intersects_hpx_cell(cell, frame)
             } else {
                 true
             };
@@ -180,6 +176,10 @@ impl TileFetcherQueue {
                 if let Ok(query) = self.check_in_file_list(query) {
                     let _ = downloader.borrow_mut().fetch(query);
                 }
+            }*/
+
+            if let Ok(query) = self.check_in_file_list(query) {
+                let _ = downloader.borrow_mut().fetch(query);
             }
         }
     }

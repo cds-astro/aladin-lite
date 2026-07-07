@@ -261,8 +261,7 @@ export class HiPSBrowserBox extends Box {
 
                 filterBtn.update({
                     icon: {
-                        url: on ? filterOnUrl : filterOffUrl,
-                        monochrome: true,
+                        url: on ? filterOnUrl : filterOffUrl
                     },
                 });
 
@@ -323,8 +322,7 @@ export class HiPSBrowserBox extends Box {
 
         let filterBtn = new WidgetTogglerButton({
             icon: {
-                url: filterOffUrl,
-                monochrome: true,
+                url: filterOffUrl
             },
             size: "small",
             tooltip: {
@@ -349,14 +347,12 @@ export class HiPSBrowserBox extends Box {
                     title: [
                         new Icon({
                             size: 'medium',
-                            url: treeIconUrl,
-                            monochrome: true,
+                            url: treeIconUrl
                         }),
                         "HiPS browser",
                         new Icon({
                             size: 'medium',
                             url: helpIconUrl,
-                            monochrome: true,
                             tooltip: {
                                 content: 'HiPS:<br/><span class="aladin-indicator aladin-not-found"></span> out of the view<br /><span class="aladin-indicator aladin-valid"></span> in view',
                                 mouse: true,
@@ -479,6 +475,8 @@ export class HiPSBrowserBox extends Box {
         let self = this;
 
         self.searchDropdown.update({value: name, title: name});
+
+        console.log("ADD hips", id, name)
 
         let hips = A.imageHiPS(id, {
             name,

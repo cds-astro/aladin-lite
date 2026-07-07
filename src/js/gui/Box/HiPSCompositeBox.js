@@ -73,7 +73,6 @@ export class HiPSCompositeBox extends Box {
                 icon: {
                     url: addIconUrl,
                     size: "small",
-                    monochrome: true,
                 },
                 tooltip: {
                     content: "Add a new layer",
@@ -96,7 +95,6 @@ export class HiPSCompositeBox extends Box {
                         new Icon({
                             size: 'medium',
                             url: hipsIconUrl,
-                            monochrome: true,
                         }),
                         "HiPS Compositor"
                     ],
@@ -225,7 +223,7 @@ export class HiPSCompositeBox extends Box {
         layerSettingsBox._hide()
 
         /*let layerSettingsBtn = new TogglerActionButton({
-            icon: { url: settingsIconUrl, monochrome: true },
+            icon: { url: settingsIconUrl },
             size: "small",
             tooltip: {
                 content: "Settings",

@@ -3,6 +3,7 @@ pub mod request;
 
 use crate::renderable::Layers;
 
+use crate::spectra_displayer::SpectraDisplayer;
 use crate::CameraViewPort;
 use std::collections::HashSet;
 
@@ -38,6 +39,10 @@ impl Downloader {
             cache,
         }
     }
+
+    pub fn num_concurrent_requests(&self) -> usize {
+        self.requests.len()
+    }
     // Returns true if the fetch has been done
     // Returns false if the query has already been done
     pub fn fetch<T>(&mut self, query: T) -> bool
@@ -65,10 +70,11 @@ impl Downloader {
         }
     }
 
-    pub fn get_received_resources(
+    pub(crate) fn get_received_resources(
         &mut self,
         camera: &CameraViewPort,
         layers: &mut Layers,
+        spectra_displayer: &SpectraDisplayer,
     ) -> Vec<RequestType> {
         let mut rscs = vec![];
 
@@ -87,26 +93,32 @@ impl Downloader {
             } else {
                 // Here we should cancel the tile requests that are not relevant anymore
                 if let RequestType::Tile(ref request) = request {
-                    let cell = request.cell.get_hpx();
+                    let cell = &request.cell;
+                    let hpx_cell = cell.get_hpx();
 
-                    let cancel_rqwst =
-                        if let Some(hips) = layers.get_mut_hips_from_cdid(&request.hips_cdid) {
-                            let cfg = hips.get_config();
-                            let depth_tile = camera
-                                .get_tile_depth()
-                                .min(cfg.get_max_depth_tile())
-                                .max(cfg.get_min_depth_tile());
-                            let frame = cfg.get_frame();
+                    let for_spectra = spectra_displayer.contains(hpx_cell);
 
-                            (depth_tile != cell.depth()) || !camera.intersects_hpx_cell(cell, frame)
-                        } else {
-                            true
-                        };
+                    if !for_spectra {
+                        let cancel_rqwst =
+                            if let Some(hips) = layers.get_mut_hips_from_cdid(&request.hips_cdid) {
+                                let cfg = hips.get_config();
+                                let depth_tile = camera
+                                    .get_tile_depth()
+                                    .min(cfg.get_max_depth_tile())
+                                    .max(cfg.get_min_depth_tile());
+                                let frame = cfg.get_frame();
 
-                    if cancel_rqwst {
-                        request.cancel();
-                        finished_query_list.push(request.id.clone());
-                        continue;
+                                (depth_tile != hpx_cell.depth())
+                                    || !camera.intersects_hpx_cell(hpx_cell, frame)
+                            } else {
+                                true
+                            };
+
+                        if cancel_rqwst {
+                            request.cancel();
+                            finished_query_list.push(request.id.clone());
+                            continue;
+                        }
                     }
                 }
 

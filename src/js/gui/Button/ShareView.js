@@ -52,7 +52,6 @@ import { Utils } from "../../Utils";
                 label: {
                     content: 'Get view URL',
                     icon: {
-                        monochrome: true,
                         url: linkIconUrl,
                         size: 'small',
                     },
@@ -110,7 +109,6 @@ import { Utils } from "../../Utils";
                 label: {
                     icon: {
                         tooltip: {content: 'Download a PNG image file of the view', position: {direction: 'top'}},
-                        monochrome: true,
                         url: cameraIconUrl,
                         size: 'small',
                     },
@@ -128,8 +126,7 @@ import { Utils } from "../../Utils";
             classList: ['aladin-share-control'],
             ...options,
             icon: {
-                url: shareIconUrl,
-                monochrome: true,
+                url: shareIconUrl
             },
             tooltip: {content: 'You can share/export your view into many ways', position: {direction: 'top'}},
         }, aladin);

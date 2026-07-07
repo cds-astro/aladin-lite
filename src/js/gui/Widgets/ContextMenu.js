@@ -28,7 +28,7 @@
  * A context menu that shows when the user right clicks, or long touch on touch device
  *
  *
- * Author: Thomas Boch[CDS]
+ * Author: Thomas Boch[CDS], Matthieu Baumann[CDS]
  *
  *****************************************************************************/
 
@@ -57,18 +57,6 @@ export class ContextMenu extends DOMElement {
 
         this.cssStyleDefault = el.style;
 
-        /*if (!options || options.hideOnClick === undefined || options.hideOnClick === true || typeof options.hideOnClick === 'function') {
-            this.aladin.aladinDiv.addEventListener('click', (e) => {
-                if (!el.contains(e.target)) {
-                    if (options && options.hideOnClick && typeof options.hideOnClick === 'function') {
-                        options.hideOnClick(e)
-                    } else {
-                        this._hide()
-                    }
-                }
-            });
-        }*/
-
         if (!options || options.hideOnResize === undefined || options.hideOnResize === true) {
             if (Utils.hasTouchScreen()) {
                 if (screen && 'orientation' in screen) {
@@ -90,8 +78,6 @@ export class ContextMenu extends DOMElement {
 
         ContextMenu._menus.push(this);
     }
-
-    //static lastHoveredItem;
 
     _attachOption(target, opt, e, cssStyle) {
         let item = document.createElement('li');
@@ -118,7 +104,6 @@ export class ContextMenu extends DOMElement {
                 // construct the new item
                 Layout.horizontal([
                     new Icon({
-                        monochrome: true,
                         url: copyIconUrl,
                         size: 'small',
                         cssStyle: {
@@ -202,7 +187,7 @@ export class ContextMenu extends DOMElement {
         }
 
         if (opt.subMenu && opt.subMenu.length > 0) {
-            let iconElt = new Icon({url: nextIconSvg, size: 'small', monochrome: true}).element();
+            let iconElt = new Icon({url: nextIconSvg, size: 'small'}).element();
             item.appendChild(iconElt);
             item.style.display = 'flex';
             item.style.alignItems = 'center';
@@ -314,10 +299,9 @@ export class ContextMenu extends DOMElement {
             let c = child.getBoundingClientRect();
 
             child.classList.remove('left', 'right', 'top', 'bottom');
-
             // First check if there is place towards the right, which is the desired behaviour
             if (aladinRect.right - (o.x + o.width) >= c.width) {
-                // do nothing as it is by default considering this case
+                child.classList.add('right');
             } else if (o.x - aladinRect.left >= c.width) {
                 child.classList.add('left');
             } else if (aladinRect.bottom - (o.y + o.height) >= c.height) {
@@ -384,7 +368,6 @@ export class ContextMenu extends DOMElement {
             ...itemOptions,
             label: {
                 icon: {
-                    monochrome: true,
                     tooltip: {content: 'Load a local file from your computer.<br \>Accept ' + itemOptions.accept + ' files'},
                     url: uploadIconUrl,
                     cssStyle: {
@@ -417,7 +400,6 @@ export class ContextMenu extends DOMElement {
             ...itemOptions,
             label: {
                 icon: {
-                    monochrome: true,
                     tooltip: {content: 'Load a local file from your computer.<br \>Accept ' + itemOptions.accept + ' files'},
                     url: uploadIconUrl,
                     cssStyle: {

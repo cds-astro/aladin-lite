@@ -43,7 +43,6 @@ export class FullScreenActionButton extends ActionButton {
         super({
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: aladin.isInFullscreen ? restoreIcon : maximizeIcon
             },
             classList: ['aladin-fullScreen-control'],
@@ -73,7 +72,6 @@ export class FullScreenActionButton extends ActionButton {
                 self.update({
                     icon: {
                         size: 'medium',
-                        monochrome: true,
                         url: restoreIcon
                     },
                     tooltip: {
@@ -87,7 +85,6 @@ export class FullScreenActionButton extends ActionButton {
                 self.update({
                     icon: {
                         size: 'medium',
-                        monochrome: true,
                         url: maximizeIcon
                     },
                     tooltip: {

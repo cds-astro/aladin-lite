@@ -205,7 +205,6 @@ export class ActionButton extends DOMElement {
                 return new ActionButton({
                     icon: {
                         size: 'small',
-                        monochrome: true,
                         url: infoIconUrl,
                     },
                     tooltip: {
@@ -225,7 +224,6 @@ export class ActionButton extends DOMElement {
                 return new ActionButton({
                     icon: {
                         size: 'small',
-                        monochrome: true,
                         url: targetIconUrl,
                     },
                     disabled: ra === undefined || dec === undefined || fov === undefined,
@@ -250,8 +248,7 @@ export class ActionButton extends DOMElement {
                     size: "small",
                     icon: {
                         url: Icon.dataURLFromSVG({ svg: Icon.SVG_ICONS.MOC }),
-                        size: "small",
-                        monochrome: true,
+                        size: "small"
                     },
                     tooltip: {
                         content: "Add coverage",
@@ -286,8 +283,7 @@ export class ActionButton extends DOMElement {
             remove: (action) => {
                 return new ActionButton({
                     icon: {
-                        url: removeIconUrl,
-                        monochrome: true,
+                        url: removeIconUrl
                     },
                     size: "small",
                     tooltip: {

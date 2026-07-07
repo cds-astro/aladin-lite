@@ -9,7 +9,7 @@ pub trait Query: Sized {
 pub type QueryId = String;
 
 use crate::browser_support::BrowserFeaturesSupport;
-use crate::healpix::cell::HEALPixFreqCell;
+use crate::healpix::cell::HEALPix3DCell;
 use al_api::hips::DataproductType;
 use al_core::image::format::ImageFormatType;
 
@@ -24,7 +24,7 @@ pub enum CellDesc {
     },
     HiPS3D {
         // A description of the tile in space and frequency
-        cell: HEALPixFreqCell,
+        cell: HEALPix3DCell,
         // Size of the tile requested
         tile_size: u32,
         // Depth of the cubic tile
@@ -82,7 +82,7 @@ use crate::renderable::CreatorDid;
 use crate::tile_fetcher::HiPSLocalFiles;
 use web_sys::{RequestCredentials, RequestMode};
 impl Tile {
-    pub fn new(
+    pub(crate) fn new(
         cell: &HEALPixCell,
         cfg: &HiPSConfig,
         browser_support: &BrowserFeaturesSupport,
@@ -119,7 +119,7 @@ impl Tile {
         }
     }
 
-    pub fn new_with_channel(
+    pub(crate) fn new_with_channel(
         cell: &HEALPixCell,
         channel: u32,
         cfg: &HiPSConfig,
@@ -162,8 +162,8 @@ impl Tile {
         }
     }
 
-    pub fn new_cubic(
-        hpx_f_cell: &HEALPixFreqCell,
+    pub(crate) fn new_cubic(
+        hpx_3d_cell: &HEALPix3DCell,
         cfg: &HiPSConfig,
         browser_support: &BrowserFeaturesSupport,
     ) -> Self {
@@ -177,11 +177,11 @@ impl Tile {
 
         // f hash at order_f
 
-        let HEALPixFreqCell {
+        let HEALPix3DCell {
             hpx: HEALPixCell(k, n),
-            f_hash: m,
-            f_depth: l,
-        } = *hpx_f_cell;
+            q_hash: m,
+            q_depth: l,
+        } = *hpx_3d_cell;
 
         let d = (n / 10000) * 10000;
         let e = (m / 10) * 10;
@@ -196,7 +196,7 @@ impl Tile {
             hips_cdid: hips_cdid.to_string(),
             url,
             cell: CellDesc::HiPS3D {
-                cell: hpx_f_cell.clone(),
+                cell: hpx_3d_cell.clone(),
                 tile_size,
                 tile_depth,
             },
@@ -234,7 +234,7 @@ pub struct Allsky {
 }
 
 impl Allsky {
-    pub fn new(cfg: &HiPSConfig, channel: Option<u32>) -> Self {
+    pub(crate) fn new(cfg: &HiPSConfig, channel: Option<u32>) -> Self {
         let hips_cdid = cfg.get_creator_did().to_string();
         let allsky_tile_size = cfg.allsky_tile_size();
 
@@ -301,7 +301,7 @@ pub struct Moc {
 }
 use std::collections::HashMap;
 impl Moc {
-    pub fn new(
+    pub(crate) fn new(
         cfg: &HiPSConfig,
         hips_local_files: &HashMap<String, HiPSLocalFiles>,
         params: MOCOptions,

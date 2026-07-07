@@ -47,11 +47,10 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
      constructor(aladin, options) {
         let self;
 
-        let selector = new RadioButton({
+        let opt = {
             luminosity: {
                 icon: {
                     size: 'small',
-                    monochrome: true,
                     url: luminosityIconUrl
                 },
                 tooltip: {content: 'Contrast', position: {direction: 'bottom'}},
@@ -63,7 +62,6 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
             opacity: {
                 icon: {
                     size: 'small',
-                    monochrome: true,
                     url: opacityIconUrl
                 },
                 tooltip: {content: 'Opacity', position: {direction: 'bottom'}},
@@ -86,7 +84,6 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
             pixel: {
                 icon: {
                     size: 'small',
-                    monochrome: true,
                     url: pixelHistIconUrl
                 },
                 tooltip: {content: 'Cutouts', position: {direction: 'bottom'}},
@@ -96,10 +93,11 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
                 }
             },
             selected: 'opacity'
-        }, aladin);
+        };
+
+        let selector = new RadioButton(opt, aladin);
 
         // Define the contents
-
         let opacitySettingsContent = new Form({
             type: 'group',
             subInputs: [
@@ -321,14 +319,14 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
     update(options) {
         if (options.layer) {
             let self = this;
-            if (options.layer.isSpectralCube && options.layer.isSpectralCube()) {
+            let layer = options.layer;
+            if (layer.isSpectralCube && layer.isSpectralCube()) {
                 let spectraDisplayer = self.aladin.view.spectraDisplayer;
 
                 self.spectraBtn = new WidgetTogglerButton({
                     content: 'Spectra',
                     icon: {
                         size: 'small',
-                        monochrome: true,
                         url: waveOnIconUrl
                     },
                     tooltip: {content: 'Show/hide spectra', position: {direction: 'bottom'}},
@@ -338,7 +336,7 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
                     },
                     widget: spectraDisplayer
                 });
-                
+
                 self.update({content: Layout.vertical([[self.selector, self.spectraBtn], self.opacitySettingsContent])})
             }
 
@@ -362,6 +360,7 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
             let cmapSelector = this.colorSettingsContent.getInput('cmap');
             cmapSelector.update({options: this.aladin.getListOfColormaps()})
         });
+
+        
     }
 }
- 

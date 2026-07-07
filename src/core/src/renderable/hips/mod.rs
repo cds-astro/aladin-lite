@@ -57,10 +57,13 @@ impl HiPS {
         tile_fetcher: &mut TileFetcherQueue,
         camera: &CameraViewPort,
         browser_features_support: &BrowserFeaturesSupport,
+        q_order: u8,
     ) {
         match self {
             D2(hips) => hips.look_for_new_tiles(tile_fetcher, camera, browser_features_support),
-            D3(hips) => hips.look_for_new_tiles(tile_fetcher, camera, browser_features_support),
+            D3(hips) => {
+                hips.look_for_new_tiles(tile_fetcher, camera, browser_features_support, q_order)
+            }
         }
     }
 
@@ -80,7 +83,7 @@ impl HiPS {
     }
 
     #[inline]
-    pub fn get_config(&self) -> &HiPSConfig {
+    pub(crate) fn get_config(&self) -> &HiPSConfig {
         match self {
             D2(hips) => hips.get_config(),
             D3(hips) => hips.get_config(),

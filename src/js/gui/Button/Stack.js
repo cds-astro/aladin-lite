@@ -49,7 +49,6 @@ import stackOverlayIconUrl from "./../../../../assets/icons/stack.svg";
             widget: new OverlayStackBox(aladin),
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: stackOverlayIconUrl
             },
             classList: ['aladin-stack-control'],

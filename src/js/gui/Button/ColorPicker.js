@@ -40,8 +40,7 @@ export class ColorPicker extends ActionButton {
         let self;
         super({
             icon: {
-                url: targetIcon,
-                monochrome: true,
+                url: targetIcon
             },
             classList: ['aladin-colorPicker-control'],
             size: 'medium',

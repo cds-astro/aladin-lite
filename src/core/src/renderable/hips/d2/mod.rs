@@ -22,7 +22,6 @@ use al_core::image::Image;
 
 use al_core::shader::Shader;
 use al_core::webgl_ctx::GlWrapper;
-use cgmath::Vector4;
 
 use al_core::VecData;
 use al_core::VertexArrayObject;
@@ -103,7 +102,7 @@ impl<'a> HpxDrawData<'a> {
     }
 }
 
-pub fn get_raster_shader<'a>(
+pub(crate) fn get_raster_shader<'a>(
     cmap: &Colormap,
     gl: &WebGlContext,
     shaders: &'a mut ShaderManager,
@@ -155,7 +154,7 @@ pub fn get_raster_shader<'a>(
     }
 }
 
-pub fn get_raytracer_shader<'a>(
+pub(crate) fn get_raytracer_shader<'a>(
     cmap: &Colormap,
     gl: &WebGlContext,
     shaders: &'a mut ShaderManager,
@@ -259,7 +258,7 @@ pub struct HiPS2D {
 use super::HpxTileBuffer;
 
 impl HiPS2D {
-    pub fn new(config: HiPSConfig, gl: &WebGlContext) -> Result<Self, JsValue> {
+    pub(crate) fn new(config: HiPSConfig, gl: &WebGlContext) -> Result<Self, JsValue> {
         let mut vao = VertexArrayObject::new(gl);
 
         // layout (location = 0) in vec2 lonlat;
@@ -357,26 +356,26 @@ impl HiPS2D {
         let survey_frame = cfg.get_frame();
         let min_tile_depth = cfg.get_min_depth_tile();
 
-        let tile_queries_iter = camera
-            .get_hpx_cells(depth_tile, survey_frame)
-            .into_iter()
-            .filter_map(|tile_cell| {
-                let make_query = if let Some(moc) = self.moc.as_ref() {
-                    moc.intersects_cell(&tile_cell) && !self.update_priority_tile(&tile_cell)
-                } else {
-                    !self.update_priority_tile(&tile_cell)
-                };
+        let tile_queries_iter =
+            camera
+                .get_hpx_cells(depth_tile, survey_frame)
+                .filter_map(|tile_cell| {
+                    let make_query = if let Some(moc) = self.moc.as_ref() {
+                        moc.intersects_cell(&tile_cell) && !self.update_priority_tile(&tile_cell)
+                    } else {
+                        !self.update_priority_tile(&tile_cell)
+                    };
 
-                if make_query {
-                    Some(query::Tile::new(
-                        &tile_cell,
-                        self.get_config(),
-                        browser_features_support,
-                    ))
-                } else {
-                    None
-                }
-            });
+                    if make_query {
+                        Some(query::Tile::new(
+                            &tile_cell,
+                            self.get_config(),
+                            browser_features_support,
+                        ))
+                    } else {
+                        None
+                    }
+                });
 
         let mut ancestors = HashSet::new();
 
@@ -438,7 +437,7 @@ impl HiPS2D {
         let hips_frame = cfg.get_frame();
         let depth = camera.get_tile_depth().min(cfg.get_max_depth_tile());
 
-        let hpx_cells_in_view = camera.get_hpx_cells(depth, hips_frame);
+        let hpx_cells_in_view = camera.get_hpx_cells(depth, hips_frame).collect::<Vec<_>>();
         let new_cells = if hpx_cells_in_view.len() != self.hpx_cells_in_view.len() {
             true
         } else {
@@ -518,7 +517,6 @@ impl HiPS2D {
     }
 
     fn recompute_vertices(&mut self, camera: &mut CameraViewPort, projection: &ProjectionType) {
-        //al_core::log(&format!("num position: {:?}", self.position.len()));
         self.position.clear();
         self.uv_start.clear();
         self.uv_end.clear();
@@ -777,12 +775,12 @@ impl HiPS2D {
 
     /* Accessors */
     #[inline]
-    pub fn get_config(&self) -> &HiPSConfig {
+    pub(crate) fn get_config(&self) -> &HiPSConfig {
         self.buffer.config()
     }
 
     #[inline]
-    pub fn get_config_mut(&mut self) -> &mut HiPSConfig {
+    pub(crate) fn get_config_mut(&mut self) -> &mut HiPSConfig {
         self.buffer.config_mut()
     }
 
@@ -834,14 +832,6 @@ impl HiPS2D {
                     .attach_uniforms_with_params_from(cfg, colormaps)
                     .attach_uniform("model", &w2v)
                     .attach_uniform("current_time", &utils::get_current_time())
-                    .attach_uniform(
-                        "no_tile_color",
-                        &(if config.get_format().get_pixel_format() == PixelType::RGB8U {
-                            Vector4::new(0.0, 0.0, 0.0, 1.0)
-                        } else {
-                            Vector4::new(0.0, 0.0, 0.0, 0.0)
-                        }),
-                    )
                     .attach_uniform("opacity", opacity)
                     .attach_uniforms_from(colormaps);
 

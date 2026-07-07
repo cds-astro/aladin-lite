@@ -38,40 +38,49 @@ export let HiPSProperties = {};
 
 HiPSProperties.fetchFromID = async function(ID) {
     // Use the MOCServer to retrieve the properties
+    let fetchPropertiesFromRegistry = async () => {
+        // Get the HiPS List from the registry
+        const HiPSList = await RegTAP.harvestHiPSLists();
+
+        // Get the list of HiPSes from an ID
+        let hipsesMatching = null;
+        for (var key of Object.keys(HiPSList)) {
+            let hipses = HiPSList[key];
+
+            if (key.includes(ID)) {
+                hipsesMatching = hipses;
+                break;
+            }
+        }
+
+        if (!hipsesMatching) {
+            // No HiPSes have been found
+            throw 'HiPS with ' + ID + ' has not been found through the registry';
+        }
+
+        let hipsPropertiesPromises = hipsesMatching.map((hips) => {
+            return HiPSProperties.fetchFromUrl(hips.hips_service_url);
+        });
+
+        let properties = await Promise.any(hipsPropertiesPromises);
+
+        properties["hips_service_url"] = hipsesMatching[0].hips_service_url;
+        for (var i = 1; i < hipsesMatching.length; i++) {
+            properties[`hips_service_url_${i}`] = hipsesMatching[i].hips_service_url;
+        }
+
+        return [properties];
+    };
+
     let metadata = await MocServer.fetchPropertiesFromID(ID)
-        .catch(async (_) => {
-            // Get the HiPS List from the registry
-            const HiPSList = await RegTAP.harvestHiPSLists();
-
-            // Get the list of HiPSes from an ID
-            let hipsesMatching = null;
-            for (var key of Object.keys(HiPSList)) {
-                let hipses = HiPSList[key];
-
-                if (key.includes(ID)) {
-                    hipsesMatching = hipses;
-                    break;
-                }
+        .then(async (metadata) => {
+            if (RegTAP.HiPSList && (!metadata || metadata.length == 0)) {
+                metadata = await fetchPropertiesFromRegistry();
             }
-
-            if (!hipsesMatching) {
-                // No HiPSes have been found
-                throw 'HiPS with ' + ID + ' has not been found through the registry';
-            }
-
-            let hipsPropertiesPromises = hipsesMatching.map((hips) => {
-                return HiPSProperties.fetchFromUrl(hips.hips_service_url);
-            });
-
-            let properties = await Promise.any(hipsPropertiesPromises);
-
-            properties["hips_service_url"] = hipsesMatching[0].hips_service_url;
-            for (var i = 1; i < hipsesMatching.length; i++) {
-                properties[`hips_service_url_${i}`] = hipsesMatching[i].hips_service_url;
-            }
-
-            return [properties];
+            
+            return metadata;
         })
+        .catch(fetchPropertiesFromRegistry)
 
     // We get the property here
     // 1. Ensure there is exactly one survey matching

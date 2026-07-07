@@ -131,6 +131,7 @@ export class StatusBarBox extends Box {
             let icon = new Icon({
                 size: 'medium',
                 url: aladinLogoGif,
+                monochrome: false,
                 cssStyle: {
                     cursor: "help",
                 },
@@ -148,7 +149,6 @@ export class StatusBarBox extends Box {
         })(),
         info: new Icon({
             size: 'medium',
-            monochrome: true,
             url: infoIconUrl,
             cssStyle: {
                 cursor: "help",
@@ -156,7 +156,6 @@ export class StatusBarBox extends Box {
         }),
         tooltip: new Icon({
             size: 'medium',
-            monochrome: true,
             url: tooltipIconUrl,
             cssStyle: {
                 cursor: "help",

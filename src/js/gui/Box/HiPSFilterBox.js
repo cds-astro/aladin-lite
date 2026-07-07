@@ -66,7 +66,6 @@ export class HiPSFilterBox extends Box {
                         new Icon({
                             size: 'medium',
                             url: filterOnUrl,
-                            monochrome: true,
                         }),
                         'Filter'
                     ],

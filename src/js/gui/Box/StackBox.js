@@ -43,7 +43,7 @@ import treeIconUrl from "../../../../assets/icons/tree.svg";
 import showIconUrl from "../../../../assets/icons/show.svg";
 import addIconUrl from "../../../../assets/icons/plus.svg";
 import hideIconUrl from "../../../../assets/icons/hide.svg";
-import removeIconUrl from "../../../../assets/icons/remove.svg";
+import removeIconUrl from "../../../../assets/icons/remove.svg"
 import settingsIconUrl from "../../../../assets/icons/settings.svg";
 import searchIconImg from "../../../../assets/icons/search.svg";
 import downloadIconUrl from '../../../../assets/icons/download.svg';
@@ -60,6 +60,7 @@ import { ProgressiveCat } from "../../ProgressiveCat.js";
 import { Form } from "../Widgets/Form.js";
 import { LayerSelector } from "../Input/LayerSelector.js";
 import { HiPS } from "../../HiPS.js";
+import { FITSExplorerCtxMenu } from "../CtxMenu/FITSExplorer.js";
 
 export class OverlayStackBox extends Box {
     /*static previewImagesUrl = {
@@ -155,8 +156,7 @@ export class OverlayStackBox extends Box {
             {
                 icon: {
                     url: addIconUrl,
-                    size: "small",
-                    monochrome: true,
+                    size: "small"
                 },
                 openDirection: 'right',
                 tooltip: {
@@ -222,8 +222,6 @@ export class OverlayStackBox extends Box {
                                     o.stopPropagation();
                                     o.preventDefault();
 
-                                    //self._hide();
-
                                     const simbadHiPS = A.catalogHiPS(
                                         OverlayStackBox.predefinedCats.twomass
                                             .url,
@@ -253,7 +251,6 @@ export class OverlayStackBox extends Box {
                                 label: {
                                     icon: {
                                         url: searchIconImg,
-                                        monochrome: true,
                                         tooltip: {
                                             content:
                                                 "Find a specific catalogue <br /> in our database...",
@@ -290,7 +287,6 @@ export class OverlayStackBox extends Box {
                                     content: "Define a selection coverage",
                                     position: { direction: "bottom" },
                                 },
-                                monochrome: true,
                                 cssStyle: {
                                     cursor: "pointer",
                                 },
@@ -486,8 +482,7 @@ export class OverlayStackBox extends Box {
             {
                 icon: {
                     url: addIconUrl,
-                    size: "small",
-                    monochrome: true,
+                    size: "small"
                 },
                 openDirection: 'right',
                 ctxMenu: [
@@ -495,7 +490,6 @@ export class OverlayStackBox extends Box {
                         label: {
                             icon: {
                                 url: addIconUrl,
-                                monochrome: true,
                                 tooltip: {
                                     content: "Add a new layer",
                                     position: { direction: "right" },
@@ -519,7 +513,6 @@ export class OverlayStackBox extends Box {
                         label: {
                             icon: {
                                 url: treeIconUrl,
-                                monochrome: true,
                                 tooltip: {
                                     content: "From our database...",
                                     position: { direction: "right" },
@@ -557,7 +550,6 @@ export class OverlayStackBox extends Box {
                         label: {
                             icon: {
                                 url: hipsIconUrl,
-                                monochrome: true,
                                 tooltip: {
                                     content: "Combine different surveys into a color one!",
                                     position: { direction: "right" },
@@ -582,27 +574,26 @@ export class OverlayStackBox extends Box {
                         },
                     },
                     ContextMenu.fileLoaderItem({
-                        label: "FITS image file",
-                        accept: ".fits",
+                        label: "Image file",
+                        accept: ".fits,.fits.gz,.jpg,.png",
                         action(file) {
-                            let url = URL.createObjectURL(file);
+                            const url = URL.createObjectURL(file);
+                            const name = file.name;
 
-                            const image = self.aladin.createImageFITS(
+                            // Consider other cases
+                            const image = A.image(
                                 url,
-                                {name: file.name},
-                                (ra, dec, fov, _) => {
-                                    // Center the view around the new fits object
-                                    self.aladin.gotoRaDec(ra, dec);
-                                    self.aladin.setFoV(fov * 1.1);
-
-                                    URL.revokeObjectURL(url);
-                                }
+                                {
+                                    name,
+                                    successCallback: (ra, dec, fov, _) => {
+                                        // Center the view around the new fits object
+                                        self.aladin.gotoRaDec(ra, dec);
+                                        self.aladin.setFoV(fov * 1.1);
+                                    }
+                                },
                             );
 
-                            self.aladin.setOverlayImageLayer(
-                                image,
-                                Utils.uuidv4()
-                            );
+                            self.aladin.setOverlayImageLayer(image, name)
                         },
                     }),
                     ContextMenu.webkitDir({
@@ -709,12 +700,12 @@ export class OverlayStackBox extends Box {
                 
                 if (opacity !== 0.0 && hiddenBtn) {
                     showBtn.update({
-                        icon: { monochrome: true, url: showIconUrl },
+                        icon: { url: showIconUrl },
                         tooltip: { content: "Hide" },
                     });
                 } else if (opacity === 0.0 && !hiddenBtn) {
                     showBtn.update({
-                        icon: { monochrome: true, url: hideIconUrl },
+                        icon: { url: hideIconUrl },
                         tooltip: { content: "Show" },
                     });
                 }
@@ -794,8 +785,7 @@ export class OverlayStackBox extends Box {
             let showBtn = new ActionButton({
                 size: "small",
                 icon: {
-                    url: overlay.isShowing ? showIconUrl : hideIconUrl,
-                    monochrome: true,
+                    url: overlay.isShowing ? showIconUrl : hideIconUrl
                 },
                 tooltip: {
                     content: overlay.isShowing ? "Hide" : "Show",
@@ -805,13 +795,13 @@ export class OverlayStackBox extends Box {
                     if (overlay.isShowing) {
                         overlay.hide();
                         btn.update({
-                            icon: { monochrome: true, url: hideIconUrl },
+                            icon: { url: hideIconUrl },
                             tooltip: { content: "Show" },
                         });
                     } else {
                         overlay.show();
                         btn.update({
-                            icon: { monochrome: true, url: showIconUrl },
+                            icon: { url: showIconUrl },
                             tooltip: { content: "Hide" },
                         });
                     }
@@ -824,8 +814,7 @@ export class OverlayStackBox extends Box {
             if (overlay.serialize) {
                 optBtn.push(new ActionButton({
                     icon: {
-                        url: downloadIconUrl,
-                        monochrome: true,
+                        url: downloadIconUrl
                     },
                     size: "small",
                     tooltip: {
@@ -893,7 +882,7 @@ export class OverlayStackBox extends Box {
 
                 // catalog settings
                 let catSettingsBtn = new WidgetTogglerButton({
-                    icon: { url: settingsIconUrl, monochrome: true },
+                    icon: { url: settingsIconUrl },
                     size: "small",
                     tooltip: {
                         content: "Settings",
@@ -1010,7 +999,7 @@ export class OverlayStackBox extends Box {
             });
 
             let deleteBtn = ActionButton.createSmallSizedIconBtn({
-                icon: { url: removeIconUrl, monochrome: true },
+                icon: { url: removeIconUrl },
                 tooltip: { content: "Remove", position: { direction: "top" } },
                 action: (e) => {
                     aladin.removeImageLayer(hips.layer);
@@ -1027,8 +1016,7 @@ export class OverlayStackBox extends Box {
             let prevOpacity = null;
             let showBtn = ActionButton.createSmallSizedIconBtn({
                 icon: {
-                    url: hips.getOpacity() === 0.0 ? hideIconUrl : showIconUrl,
-                    monochrome: true,
+                    url: hips.getOpacity() === 0.0 ? hideIconUrl : showIconUrl
                 },
                 tooltip: {
                     content: hips.getOpacity() === 0.0 ? "Show" : "Hide",
@@ -1044,14 +1032,14 @@ export class OverlayStackBox extends Box {
                         prevOpacity = null;
                         hips.setOpacity(newOpacity);
                         btn.update({
-                            icon: { monochrome: true, url: showIconUrl },
+                            icon: { url: showIconUrl },
                             tooltip: { content: "Hide" },
                         });
                     } else {
                         prevOpacity = opacity;
                         hips.setOpacity(0.0);
                         btn.update({
-                            icon: { monochrome: true, url: hideIconUrl },
+                            icon: { url: hideIconUrl },
                             tooltip: { content: "Show" },
                         });
                     }
@@ -1062,7 +1050,7 @@ export class OverlayStackBox extends Box {
             settingsBox._hide();
 
             let settingsBtn = new WidgetTogglerButton({
-                icon: { url: settingsIconUrl, monochrome: true },
+                icon: { url: settingsIconUrl },
                 size: "small",
                 tooltip: {
                     content: "Settings",
@@ -1096,8 +1084,7 @@ export class OverlayStackBox extends Box {
                 size: "small",
                 icon: {
                     url: swapIcon,
-                    size: "small",
-                    monochrome: true,
+                    size: "small"
                 },
                 tooltip: {
                     content: "Click on this button for both layers you want to swap",
@@ -1131,12 +1118,39 @@ export class OverlayStackBox extends Box {
             }
             btns = btns.concat([swapBtn, deleteBtn]);
 
-            let item = Layout.horizontal([layerSelect, Layout.horizontal(btns)]);
+            let item = Layout.horizontal(
+                [layerSelect, Layout.horizontal(btns)]
+            );
+
+            if (hips instanceof Image && hips.imgFormat === 'fits') {
+                layerSelect.update({
+                    tooltip: {
+                        content: 'Right click for managing HDUs display',
+                        aladin: this.aladin,
+                        global: true,
+                    }
+                })
+
+                Utils.on(item.element(), "contextmenu", (e) => {
+                    e.stopPropagation()
+                    e.preventDefault()
+                    let fits = hips;
+                    
+                    (async () => {
+                        let ctxMenu = await FITSExplorerCtxMenu.getLayout(fits, this.aladin);
+
+                        if (this.aladin.contextMenu) {
+                            this.aladin.contextMenu.attach(ctxMenu);
+                            this.aladin.contextMenu && this.aladin.contextMenu._show({e});
+                        }
+                    })()
+                })
+            }
+
             layout.push(item);
 
             if (!(hips.layer in self.ui)) {
                 self.ui[hips.layer] = {
-                    //layerSelector: layerSelect,
                     settingsBox,
                     settingsBtn,
                     showBtn,

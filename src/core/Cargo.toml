@@ -23,7 +23,7 @@ serde-wasm-bindgen = "0.5"
 enum_dispatch = "0.3.8"
 wasm-bindgen = "=0.2.92"
 async-channel = "1.8.0"
-mapproj = "0.3.0"
+mapproj = { git = "https://github.com/cds-astro/cds-mapproj-rust", branch = "main" }
 colorgrad = "0.6.2"
 
 [features]
@@ -48,11 +48,11 @@ optional = true
 
 [dependencies.healpix]
 package = "cdshealpix"
-version = "0.7.3"
+version = "0.10.2"
 
 [dependencies.moclib]
 package = "moc"
-version = "0.19.1"
+version = "0.19.3"
 
 [dependencies.serde]
 version = "^1.0.183"

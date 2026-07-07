@@ -77,7 +77,6 @@ import { View } from "../../View.js";
         super({
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: initialIcon,
             },
             classList: ['aladin-selectionMode-control'],
@@ -98,7 +97,6 @@ import { View } from "../../View.js";
     setCustomIcon(icon) {
         this.update({icon: {
                 size: 'medium',
-                monochrome: true,
                 url: icon
             }})
     }
@@ -111,8 +109,7 @@ import { View } from "../../View.js";
             {
                 label: {
                     icon: {
-                        url: skewerSelectionIcon,
-                        monochrome: true,
+                        url: skewerSelectionIcon
                     },
                     tooltip: {
                         content: 'Click inside shapes to select.<br />Multiselect with ' + self.modifierKey + '.',
@@ -128,8 +125,7 @@ import { View } from "../../View.js";
             {
                 label: {
                     icon: {
-                        url: edgeSelectionIcon,
-                        monochrome: true,
+                        url: edgeSelectionIcon
                     },
                     tooltip: {
                         content: 'Click on objects to select.<br />Multiselect with ' + self.modifierKey + '.',

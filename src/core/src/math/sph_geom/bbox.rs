@@ -2,7 +2,7 @@ use super::super::{HALF_PI, MINUS_HALF_PI, PI, TWICE_PI, ZERO};
 use crate::math::{lonlat::LonLatT, sph_geom::region::PoleContained};
 
 pub const ALLSKY_BBOX: BoundingBox = BoundingBox {
-    lon: ZERO..TWICE_PI,
+    lon: -PI..PI,
     lat: MINUS_HALF_PI..HALF_PI,
     intersect_zero_meridian: true,
 };
@@ -99,7 +99,7 @@ impl BoundingBox {
 
     #[inline]
     pub fn all_lon(&self) -> bool {
-        (self.lon.end - self.lon.start) == TWICE_PI
+        (self.get_lon_size() - TWICE_PI).abs() < f64::EPSILON * TWICE_PI
     }
 
     #[inline]
@@ -134,18 +134,18 @@ impl BoundingBox {
 
     #[inline]
     pub fn contains_latitude(&self, lat: f64) -> bool {
-        self.lat.contains(&lat)
+        self.lat.start <= lat && lat <= self.lat.end
     }
 
     #[inline]
-    pub fn contains_longitude(&self, mut lon: f64) -> bool {
-        lon = if self.intersect_zero_meridian && lon > PI {
-            lon - TWICE_PI
+    pub fn contains_longitude(&self, lon: f64) -> bool {
+        let lon = if self.intersect_zero_meridian {
+            (lon + PI).rem_euclid(TWICE_PI) - PI
         } else {
-            lon
+            lon.rem_euclid(TWICE_PI)
         };
 
-        self.lon.contains(&lon)
+        self.lon.start <= lon && lon <= self.lon.end
     }
 
     #[inline]
@@ -156,44 +156,22 @@ impl BoundingBox {
 
     #[inline]
     pub fn intersects(&self, other: &Self) -> bool {
-        let (sl, ol) = match (self.intersect_zero_meridian, other.intersect_zero_meridian) {
-            (true, false) => {
-                // self lon are in [-PI; PI]
-                // other lon are in [0; 2PI]
-                if other.lon.start >= PI {
-                    (
-                        self.lon.clone(),
-                        (other.lon.start - TWICE_PI)..(other.lon.end - TWICE_PI),
-                    )
-                } else {
-                    (self.lon.clone(), other.lon.clone())
-                }
-            }
-            (false, true) => {
-                // self lon are in [0; 2PI]
-                // other lon are in [-PI; PI]
-                if self.lon.start >= PI {
-                    (
-                        (self.lon.start - TWICE_PI)..(self.lon.end - TWICE_PI),
-                        other.lon.clone(),
-                    )
-                } else {
-                    (self.lon.clone(), other.lon.clone())
-                }
-            }
-            _ => (self.lon.clone(), other.lon.clone()),
-        };
+        // First check latitude intersection.
+        if self.lat.start > other.lat.end || other.lat.start > self.lat.end {
+            return false;
+        }
 
-        (sl.start <= ol.end && ol.start <= sl.end)
-            && (self.lat.start <= other.lat.end && other.lat.start <= self.lat.end)
+        // Check longitude intersection, accounting for periodicity.
+        let a = &self.lon;
+        let b = &other.lon;
+
+        [-TWICE_PI, 0.0, TWICE_PI]
+            .iter()
+            .any(|offset| a.start <= b.end + offset && b.start + offset <= a.end)
     }
 
     #[inline]
     pub const fn fullsky() -> Self {
-        BoundingBox {
-            lon: ZERO..TWICE_PI,
-            lat: MINUS_HALF_PI..HALF_PI,
-            intersect_zero_meridian: true,
-        }
+        ALLSKY_BBOX
     }
 }

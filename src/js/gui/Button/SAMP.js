@@ -42,7 +42,6 @@ import waveOffIconUrl from '../../../../assets/icons/wave-off.svg';
             options = {
                 ...options,
                 icon: {
-                    monochrome: true,
                     url: waveOffIconUrl
                 },
                 tooltip: {content: 'SAMP disabled in Aladin Lite options', position: {direction: 'top'}},
@@ -62,7 +61,6 @@ import waveOffIconUrl from '../../../../assets/icons/wave-off.svg';
             options = {
                 ...options,
                 icon: {
-                    monochrome: true,
                     url: aladin.samp.isConnected() ? waveOnIconUrl : waveOffIconUrl
                 },
                 tooltip,
@@ -81,7 +79,6 @@ import waveOffIconUrl from '../../../../assets/icons/wave-off.svg';
         let self = this;
         ALEvent.SAMP_CONNECTED.listenedBy(aladin.aladinDiv, function (e) {
             const icon = {
-                monochrome: true,
                 url: waveOnIconUrl
             }
             self.update({icon})
@@ -89,7 +86,6 @@ import waveOffIconUrl from '../../../../assets/icons/wave-off.svg';
 
         ALEvent.SAMP_DISCONNECTED.listenedBy(aladin.aladinDiv, function (e) {            
             const icon = {
-                monochrome: true,
                 url: waveOffIconUrl
             }
             self.update({icon})

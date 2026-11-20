@@ -584,7 +584,7 @@ export let View = (function () {
     View.prototype.getRawPixelsCanvas = function(width, height) {
         // important: redraw must be called just before getting the pixels
         // because the drawing buffer is not preserved (preserveDrawingBuffer = false) 
-        this.redraw()
+        this.redrawFrame()
 
         const canvas = this.wasm.canvas();
 
@@ -1498,9 +1498,19 @@ export let View = (function () {
     };
 
     /**
-     * redraw the whole view
+     * redraw the whole view and request the next animation frame
      */
     View.prototype.redraw = function (now) {
+        this.redrawFrame(now);
+
+        // request another frame
+        requestAnimFrame(this.redrawClbk);
+    };
+
+    /**
+     * redraw the whole view once
+     */
+    View.prototype.redrawFrame = function (now) {
         // Elapsed time since last loop
         const elapsedTime = now - this.prevTime;
         this.prevTime = now;
@@ -1550,9 +1560,6 @@ export let View = (function () {
             this.drawAllOverlays();
         }
         this.needRedraw = false;
-
-        // request another frame
-        requestAnimFrame(this.redrawClbk);
     };
 
     View.prototype.drawAllOverlays = function () {
@@ -1708,11 +1715,9 @@ export let View = (function () {
         const gridEnabled = this.gridCfg.enabled;
         if (gridEnabled) {
             this.aladin.hideCooGrid();
-
-            // Ask for the redraw to make the coo grid hiding effective
-            this.redraw()
         }
 
+        // getRawPixelsCanvas redraws, which makes the coo grid hiding effective
         let c = this.getRawPixelsCanvas(null, null);
         let ctx = c.getContext("2d");
 

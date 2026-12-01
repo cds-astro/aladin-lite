@@ -161,7 +161,7 @@ npm run build
 > ```sh
 > cargo install wasm-pack --version ~0.12
 > ```
-> - Remove your `src/core/Cargo.lock` file and `src/core/target` directory -- this ensures that you'd escape any bad compilation state:
+> - Remove your `src/core/target` directory -- this ensures that you'd escape any bad compilation state:
 > ```sh
 > git clean -di
 > ```
@@ -175,6 +175,8 @@ npm run build
 > ```
 
 It will generate the aladin lite compiled code into a `dist/` directory located at the root of the repository. This directory contains two javascript files. `aladin.umd.cjs` follows the UMD module export convention and it is the one you need to use for your project.
+
+The versions of the Rust dependencies, including the `fitsrs` git dependency, are pinned in `src/core/Cargo.lock`. To update `fitsrs` to its latest commit, run `cargo update -p fitsrs` in `src/core`.
 
 ### Testing guidelines
 

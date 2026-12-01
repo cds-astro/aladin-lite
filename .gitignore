@@ -12,7 +12,6 @@ node_modules/
 package-lock.json
 
 # rust tmp files for useful for the compilation phase
-src/core/Cargo.lock
 src/core/target/
 
 # the tmp glsl files used when minifying the shaders into the wasm (build.rs)

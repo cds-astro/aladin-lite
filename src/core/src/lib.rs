@@ -437,6 +437,14 @@ impl WebClient {
         Ok(())
     }
 
+    #[wasm_bindgen(js_name = setOutsideProjectionColor)]
+    pub fn set_outside_projection_color(&mut self, color: JsValue) -> Result<(), JsValue> {
+        let color = color.try_into()?;
+        self.app.set_outside_projection_color(color);
+
+        Ok(())
+    }
+
     /// Set the equatorial grid color
     ///
     /// # Arguments

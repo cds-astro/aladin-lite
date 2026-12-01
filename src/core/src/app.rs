@@ -438,6 +438,12 @@ impl App {
         self.request_redraw = true;
     }
 
+    pub(crate) fn set_outside_projection_color(&mut self, color: ColorRGB) {
+        // The area outside the projection is not drawn, it keeps the clear color
+        self.gl.clear_color(color.r, color.g, color.b, 1.0);
+        self.request_redraw = true;
+    }
+
     pub(crate) fn get_visible_cells(&self, depth: u8) -> Box<[HEALPixCellProjeted]> {
         // Convert the camera frame vertices to ICRS before doing the moc
         let coverage = crate::camera::build_fov_coverage(

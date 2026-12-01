@@ -121,6 +121,7 @@ impl HiPS {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct FitsParams {
     pub bscale: f32,
     pub bzero: f32,

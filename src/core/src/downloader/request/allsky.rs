@@ -1,4 +1,5 @@
 use crate::downloader::query;
+use crate::renderable::hips::FitsParams;
 use crate::renderable::CreatorDid;
 use al_core::image::fits::FitsImage;
 use al_core::image::ImageType;
@@ -15,6 +16,8 @@ pub struct AllskyRequest {
     pub channel: Option<u32>,
 
     pub request: Request<Vec<ImageType>>,
+    // BSCALE, BZERO and BLANK of a FITS allsky, known once its header is parsed
+    pub(crate) fits_params: Rc<Cell<Option<FitsParams>>>,
 }
 
 impl AllskyRequest {
@@ -30,6 +33,8 @@ impl From<AllskyRequest> for RequestType {
 }
 
 use super::Url;
+use std::cell::Cell;
+use std::rc::Rc;
 
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{RequestCredentials, RequestInit, Response};
@@ -84,6 +89,8 @@ impl From<query::Allsky> for AllskyRequest {
         //let depth_tile = crate::math::utils::log_2_unchecked(texture_size / tile_size) as u8;
         let channel = format.get_pixel_format();
         let url_clone = url.clone();
+        let fits_params = Rc::new(Cell::new(None));
+        let fits_params_cloned = fits_params.clone();
 
         let request = Request::new(async move {
             match channel {
@@ -146,8 +153,18 @@ impl From<query::Allsky> for AllskyRequest {
                     let raw_bytes = js_sys::Uint8Array::new(&buf).to_vec();
 
                     let FitsImage {
-                        raw_bytes, bitpix, ..
+                        raw_bytes,
+                        bitpix,
+                        bscale,
+                        bzero,
+                        blank,
+                        ..
                     } = &FitsImage::from_raw_bytes(raw_bytes.as_slice())?[0];
+                    fits_params_cloned.set(Some(FitsParams {
+                        bscale: *bscale,
+                        bzero: *bzero,
+                        blank: *blank,
+                    }));
                     match bitpix {
                         Bitpix::U8 => {
                             Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
@@ -192,6 +209,7 @@ impl From<query::Allsky> for AllskyRequest {
             url,
             request,
             channel: slice,
+            fits_params,
         }
     }
 }

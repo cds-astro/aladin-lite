@@ -19,7 +19,12 @@ pub struct WebGlExt {
 use crate::Abort;
 
 impl WebGlContext {
-    pub fn new(aladin_div: &HtmlElement) -> Result<WebGlContext, JsValue> {
+    /// `context_attributes` are the WebGL context attributes, e.g. `{antialias: false}`;
+    /// `undefined` gives the browser defaults.
+    pub fn new(
+        aladin_div: &HtmlElement,
+        context_attributes: &JsValue,
+    ) -> Result<WebGlContext, JsValue> {
         let canvas = aladin_div
             // Inside it, retrieve the canvas
             .get_elements_by_class_name("aladin-imageCanvas")
@@ -29,15 +34,10 @@ impl WebGlContext {
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .unwrap_abort();
 
-        //let context_options = js_sys::JSON::parse("{}")?;
-        //let context_options =
-        //    js_sys::JSON::parse("{\"antialias\":false}")?;
-        //js_sys::JSON::parse("{\"antialias\":false}")?;
-
         #[cfg(feature = "webgl2")]
         let gl = Rc::new(
             canvas
-                .get_context("webgl2")?
+                .get_context_with_context_options("webgl2", context_attributes)?
                 .unwrap_abort()
                 .dyn_into::<WebGlRenderingCtx>()
                 .unwrap_abort(),

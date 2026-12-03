@@ -132,14 +132,12 @@ use al_core::shader::{SendUniforms, ShaderBound};
 impl SendUniforms for FitsParams {
     // Send only the allsky textures
     fn attach_uniforms<'a>(&self, shader: &'a ShaderBound<'a>) -> &'a ShaderBound<'a> {
+        // BLANK marks undefined pixels of integer BITPIX, whose values are integers. Without it
+        // no pixel is undefined: send a value no pixel can hold rather than keeping the uniform
+        // at its default 0 (or at the value of another HiPS drawn with the same program)
         shader
             .attach_uniform("scale", &self.bscale)
-            .attach_uniform("offset", &self.bzero);
-
-        if let Some(blank) = &self.blank {
-            shader.attach_uniform("blank", blank);
-        }
-
-        shader
+            .attach_uniform("offset", &self.bzero)
+            .attach_uniform("blank", &self.blank.unwrap_or(0.5))
     }
 }

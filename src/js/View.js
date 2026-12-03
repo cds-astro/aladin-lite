@@ -128,7 +128,9 @@ export let View = (function () {
         try {
             // Start our Rust application. You can find `WebClient` in `src/lib.rs`
             // The Rust part should also create a new WebGL2 or WebGL1 context depending on the WebGL2 brower support.
-            const webglCtx = new WebGLCtx(Aladin.wasmLibs.core, this.aladinDiv);
+            const webglCtx = new WebGLCtx(Aladin.wasmLibs.core, this.aladinDiv, {
+                antialias: this.options.antialias,
+            });
             this.aladin.wasm = webglCtx.webclient;
             this.wasm = this.aladin.wasm;
 

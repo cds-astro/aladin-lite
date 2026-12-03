@@ -68,7 +68,6 @@ export class Tree extends DOMElement {
             root.label = new Icon({
                 size: "small",
                 url: folderIconUrl,
-                monochrome: true,
                 cssStyle: {'display': 'inline-block'}
             }).element().outerHTML;
         }
@@ -295,7 +294,6 @@ export class Tree extends DOMElement {
                     elt.appendChild(Layout.horizontal([
                         new Icon({
                             size: "small",
-                            monochrome: true,
                             url: folderIconUrl,
                         }),
                         name + ` (${numFilteringMatching}/${numTotal})`

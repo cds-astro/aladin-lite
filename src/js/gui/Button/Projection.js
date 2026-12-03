@@ -54,7 +54,6 @@ import { ALEvent } from "../../events/ALEvent";
 
         super({
             icon: {
-                monochrome: true,
                 size: 'medium',
                 url: projectionIconUrl,
             },

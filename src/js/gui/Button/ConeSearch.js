@@ -39,7 +39,6 @@ export class ConeSearchActionButton extends ActionButton {
         super({
             size: 'medium',
             icon: {
-                monochrome: true,
                 url: targetIconUrl
             },
             tooltip: options.tooltip,

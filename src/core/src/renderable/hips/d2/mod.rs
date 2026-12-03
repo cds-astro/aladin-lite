@@ -207,6 +207,16 @@ pub fn get_raytracer_shader<'a>(
     }
 }
 
+/// Whether a view is drawn from the base (allsky) textures: when ray tracing, or while the
+/// camera asks for no finer pixels than the order 3 sub-tiles of the allsky image
+/// (min(tile size, 64) pixels)
+fn draws_allsky(raytracing: bool, camera_tile_depth: u8, tile_size: i32) -> bool {
+    let pixel_order = camera_tile_depth as u32 + crate::math::utils::log_2_unchecked(tile_size);
+    let allsky_pixel_order = 3 + crate::math::utils::log_2_unchecked(tile_size.min(64));
+
+    raytracing || pixel_order <= allsky_pixel_order
+}
+
 pub struct HiPS2D {
     //color: Color,
     // The image survey texture buffer
@@ -477,8 +487,18 @@ impl HiPS2D {
 
             let lonlat = crate::coosys::apply_coo_system(camera_frame, hips_frame, &xyz).lonlat();
 
-            // Get the array of textures from that survey
-            let depth = camera.get_tile_depth().min(cfg.get_max_depth_tile());
+            // Read where the view draws: the base cells when it is drawn from the allsky
+            // image (also when the layer itself is not drawn, e.g. with opacity 0)
+            let from_allsky = draws_allsky(
+                camera.is_raytracing(proj),
+                camera.get_tile_depth(),
+                cfg.get_tile_size(),
+            );
+            let depth = if from_allsky {
+                0
+            } else {
+                camera.get_tile_depth().min(cfg.get_max_depth_tile())
+            };
 
             // compute the tex
             let (pix, dx, dy) = crate::healpix::utils::hash_with_dxdy(depth, &lonlat);
@@ -490,7 +510,8 @@ impl HiPS2D {
                 (1.0, 0.0)
             };
 
-            self.buffer.read_pixel(&tile_cell, dx, dy, bscale, bzero)
+            self.buffer
+                .read_pixel(&tile_cell, dx, dy, bscale, bzero, from_allsky)
         } else {
             Err(JsValue::from_str("Out of projection"))
         }
@@ -780,17 +801,11 @@ impl HiPS2D {
         let hips_frame = hips_cfg.get_frame();
         let c = selected_frame.to(hips_frame);
 
-        let mut draw_allsky = camera.is_raytracing(proj);
-        if !draw_allsky {
-            let tile_size = self.get_config().get_tile_size();
-            let pixel_p1 =
-                camera.get_tile_depth() as u32 + crate::math::utils::log_2_unchecked(tile_size);
-
-            let tile_size_order3_in_allsky = tile_size.min(64);
-            let pixel_p2 = 3 + crate::math::utils::log_2_unchecked(tile_size_order3_in_allsky);
-
-            draw_allsky = pixel_p1 <= pixel_p2;
-        }
+        let draw_allsky = draws_allsky(
+            camera.is_raytracing(proj),
+            camera.get_tile_depth(),
+            self.get_config().get_tile_size(),
+        );
 
         self.buffer.render_allsky(draw_allsky);
         let config = self.get_config();
@@ -892,5 +907,23 @@ impl HiPS2D {
             bzero,
             blank,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::draws_allsky;
+
+    #[test]
+    fn allsky_drawn_while_its_pixels_suffice() {
+        // 64-pixel tiles: allsky sub-tiles of 64 pixels, up to camera tile depth 3
+        assert!((0..=3).all(|depth| draws_allsky(false, depth, 64)));
+        assert!(!draws_allsky(false, 4, 64));
+        // 128- and 512-pixel tiles: up to tile depth 2 and 0
+        assert!(draws_allsky(false, 2, 128) && !draws_allsky(false, 3, 128));
+        assert!(draws_allsky(false, 0, 512) && !draws_allsky(false, 1, 512));
+        // wider tiles only when ray tracing
+        assert!(!draws_allsky(false, 0, 1024));
+        assert!(draws_allsky(true, 5, 1024));
     }
 }

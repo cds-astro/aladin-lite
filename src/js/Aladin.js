@@ -156,6 +156,9 @@ import { Polyline } from "./shapes/Polyline";
  * @property {boolean} [samp=false] - Whether to enable SAMP (Simple Application Messaging Protocol).
  * @property {boolean} [realFullscreen=false] - Whether to use real fullscreen mode.
  * @property {boolean} [pixelateCanvas=true] - Whether to pixelate the canvas.
+ * @property {boolean} [antialias=false] - Enable WebGL multisampling when creating the view.
+ * This smooths lines and edges and can blend HiPS tile edges with their neighbours or the background.
+ * Leave it off to preserve the rendered pixel colours at tile edges when using readCanvas.
  * @property {boolean} [manualSelection=false] - When set to true, no selection will be performed, only events will be generated.
  * @property {string} [mode] - Interface theme, can be either 'dark' or 'light'. If not set, the mode will be retrieved from your browser preference or your localStorage.
  * @property {string} [selectionMode="edge"] - When set to 'skewer' footprints are selected by clicking inside them.  For 'edge' footprints are selected by clicking on their edges.
@@ -829,6 +832,7 @@ export let Aladin = (function () {
         longitudeReversed: false,
         realFullscreen: false,
         pixelateCanvas: true,
+        antialias: false,
         manualSelection: false,
         toolbar: {
             divSelector: null,

@@ -1511,9 +1511,13 @@ export let View = (function () {
      * redraw the whole view once
      */
     View.prototype.redrawFrame = function (now) {
-        // Elapsed time since last loop
-        const elapsedTime = now - this.prevTime;
-        this.prevTime = now;
+        // Elapsed time since last loop. Exports and readCanvas call redraw()
+        // without a timestamp: no time step, and prevTime keeps the loop's last frame
+        let elapsedTime = 0;
+        if (now !== undefined) {
+            elapsedTime = this.prevTime !== undefined ? now - this.prevTime : 0;
+            this.prevTime = now;
+        }
 
         if (Math.abs(this.zoomDelta) > 1e-3) {
             // Apply a fraction each frame (smoothing)

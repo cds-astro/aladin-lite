@@ -13,8 +13,7 @@
   ],
   "exports": {
     ".": {
-      "import": "./dist/aladin.js",
-      "require": "./dist/aladin.umd.cjs"
+      "import": "./dist/aladin.js"
     }
   },
   "repository": {

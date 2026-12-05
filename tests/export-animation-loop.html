@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<body>
+<div id="aladin-lite-div" style="width: 512px; height: 512px"></div>
+
+<script type="module">
+    import A from '../src/js/A.js';
+
+    A.init.then(() => {
+        window.aladin = A.aladin('#aladin-lite-div', {
+            survey: new URL('../examples/data/hips/CDS_P_DSS2_color', location.href).href,
+            fov: 2,
+            log: false, // disable the log for the test
+        });
+    });
+</script>
+</body>
+</html>

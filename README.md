@@ -152,7 +152,7 @@ You will also need [wasm-pack](https://rustwasm.github.io/wasm-pack/), a tool he
 Then you can build the project:
 
 ```sh
-npm run build
+npm run build:dev
 ```
 
 > [!WARNING]
@@ -171,7 +171,7 @@ npm run build
 > ```
 > - Then recompile
 > ```sh
-> npm run build
+> npm run build:dev
 > ```
 
 It will generate the aladin lite compiled code into a `dist/` directory located at the root of the repository. This directory contains two javascript files. `aladin.umd.cjs` follows the UMD module export convention and it is the one you need to use for your project.

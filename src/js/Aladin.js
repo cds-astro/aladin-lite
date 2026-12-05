@@ -1344,10 +1344,9 @@ export let Aladin = (function () {
         var radec;
         // convert the frame from string to CooFrameEnum
         if (frame) {
-            frame = CooFrameEnum.fromString(
-                this.options.cooFrame,
-                CooFrameEnum.ICRS
-            );
+            if (typeof frame === "string") {
+                frame = CooFrameEnum.fromString(frame, CooFrameEnum.ICRS);
+            }
         }
         // both are CooFrameEnum
         let positionGivenFrame = frame || this.view.cooFrame;

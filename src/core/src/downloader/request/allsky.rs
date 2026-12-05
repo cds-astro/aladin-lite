@@ -165,20 +165,8 @@ impl From<query::Allsky> for AllskyRequest {
                                 .collect())
                         }
                         Bitpix::I64 => {
-                            let data = unsafe {
-                                std::slice::from_raw_parts(
-                                    raw_bytes.as_ptr() as *const i64,
-                                    raw_bytes.len() / 8,
-                                )
-                            };
-                            let data = data.iter().map(|v| *v as i32).collect::<Vec<_>>();
-                            let raw_bytes = unsafe {
-                                std::slice::from_raw_parts(
-                                    data.as_ptr() as *const u8,
-                                    data.len() * 4,
-                                )
-                            };
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
+                            let raw_bytes = i64_be_to_i32_be(raw_bytes);
+                            Ok(handle_allsky_fits(&raw_bytes, tile_size, allsky_tile_size)?
                                 .map(|image| ImageType::RawR32i { image })
                                 .collect())
                         }
@@ -188,20 +176,8 @@ impl From<query::Allsky> for AllskyRequest {
                                 .collect())
                         }
                         Bitpix::F64 => {
-                            let data = unsafe {
-                                std::slice::from_raw_parts(
-                                    raw_bytes.as_ptr() as *const f64,
-                                    raw_bytes.len() / 8,
-                                )
-                            };
-                            let data = data.iter().map(|v| *v as f32).collect::<Vec<_>>();
-                            let raw_bytes = unsafe {
-                                std::slice::from_raw_parts(
-                                    data.as_ptr() as *const u8,
-                                    data.len() * 4,
-                                )
-                            };
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
+                            let raw_bytes = f64_be_to_f32_be(raw_bytes);
+                            Ok(handle_allsky_fits(&raw_bytes, tile_size, allsky_tile_size)?
                                 .map(|image| ImageType::RawRgba8u { image })
                                 .collect())
                         }
@@ -267,6 +243,29 @@ fn handle_allsky_file<F: TextureFormat>(
     Ok(tiles)
 }
 
+/// Converts the big-endian BITPIX 64 values of a FITS data unit to
+/// big-endian i32 values (truncating, as for the tiles), the byte order
+/// the BITPIX 32 path passes on.
+fn i64_be_to_i32_be(raw_bytes: &[u8]) -> Vec<u8> {
+    raw_bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .flat_map(|bytes| (i64::from_be_bytes(*bytes) as i32).to_be_bytes())
+        .collect()
+}
+
+/// Converts the big-endian BITPIX -64 values of a FITS data unit to
+/// big-endian f32 values, the byte order the BITPIX -32 path passes on.
+fn f64_be_to_f32_be(raw_bytes: &[u8]) -> Vec<u8> {
+    raw_bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .flat_map(|bytes| (f64::from_be_bytes(*bytes) as f32).to_be_bytes())
+        .collect()
+}
+
 fn handle_allsky_fits<F: TextureFormat>(
     image: &[<F::P as Pixel>::Item],
 
@@ -320,3 +319,38 @@ fn handle_allsky_fits<F: TextureFormat>(
 use al_core::texture::format::RGBA8U;
 
 use crate::Abort;
+
+#[cfg(test)]
+mod tests {
+    use super::{f64_be_to_f32_be, i64_be_to_i32_be};
+
+    #[test]
+    fn allsky_i64_values_are_converted_to_big_endian_i32() {
+        let values: [i64; 3] = [100, -7, 200];
+        let raw_bytes: Vec<u8> = values.iter().flat_map(|v| v.to_be_bytes()).collect();
+
+        let converted: Vec<i32> = i64_be_to_i32_be(&raw_bytes)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| i32::from_be_bytes(*bytes))
+            .collect();
+
+        assert_eq!(converted, [100, -7, 200]);
+    }
+
+    #[test]
+    fn allsky_f64_values_are_converted_to_big_endian_f32() {
+        let values: [f64; 3] = [100.0, -2.5, 150.25];
+        let raw_bytes: Vec<u8> = values.iter().flat_map(|v| v.to_be_bytes()).collect();
+
+        let converted: Vec<f32> = f64_be_to_f32_be(&raw_bytes)
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|bytes| f32::from_be_bytes(*bytes))
+            .collect();
+
+        assert_eq!(converted, [100.0, -2.5, 150.25]);
+    }
+}

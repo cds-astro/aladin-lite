@@ -96,6 +96,8 @@ import { Polyline } from "./shapes/Polyline";
  * @property {number} [northPoleOrientation=0] - North pole orientation in degrees. By default it is set to 0 deg i.e. the north pole will be found vertically north to the view.
  *  Positive orientation goes towards east i.e. in counter clockwise order as the east lies in the left direction of the view.
  * @property {string} [backgroundColor="rgb(60, 60, 60)"] - Background color in RGB format.
+ * @property {string} [outsideProjectionColor] - Color of the view outside the projection, visible at wide fields of view.
+ *  By default a dark gray that keeps the border of the projection visible.
  *
  * @property {boolean} [showZoomControl=true] - Whether to show the zoom control toolbar.
  * This element belongs to the FoV UI thus its CSS class is `aladin-fov`
@@ -425,6 +427,10 @@ export let Aladin = (function () {
         if (options.backgroundColor) {
             this.backgroundColor = options.backgroundColor;
             this.setBackgroundColor(this.backgroundColor);
+        }
+
+        if (options.outsideProjectionColor) {
+            this.setOutsideProjectionColor(options.outsideProjectionColor);
         }
 
         // Grid
@@ -2050,6 +2056,20 @@ export let Aladin = (function () {
 
     Aladin.prototype.getBackgroundColor = function () {
         return this.backgroundColor;
+    };
+
+    /**
+     * Sets the color of the view outside the projection, visible at wide fields of view.
+     * The background color is the color of the sky not covered by an image layer.
+     *
+     * @memberof Aladin
+     * @param {string} color - A color, e.g. "black", "#000000" or "rgb(0, 0, 0)"
+     */
+    Aladin.prototype.setOutsideProjectionColor = function (color) {
+        const rgb = new Color(color);
+        ALEvent.AL_USE_WASM.dispatchedTo(this.aladinDiv, {
+            callback: (wasm) => wasm.setOutsideProjectionColor(rgb),
+        });
     };
 
     /**

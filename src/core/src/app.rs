@@ -920,6 +920,13 @@ impl App {
                                 self.tile_fetcher.append_base_tile(query);
                             }
                         } else {
+                            // A FITS allsky can be drawn before any tile has arrived: take the
+                            // bscale/bzero and optional blank from its header if no tile gave them yet
+                            if hips.fits_params.is_none() {
+                                if let Some(params) = allsky.fits_params.get() {
+                                    hips.set_fits_params(params.bscale, params.bzero, params.blank);
+                                }
+                            }
                             // tell the hips to not download tiles which order is <= 3 because the allsky
                             // give them already
                             hips.add_allsky(allsky)?;

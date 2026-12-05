@@ -268,13 +268,22 @@ impl HiPS2DBuffer {
         dy: f64,
         scale: f32,
         offset: f32,
+        from_allsky: bool,
     ) -> Result<JsValue, JsValue> {
-        let value = if let Some(tile) = self.get(cell) {
+        // Base cells of a view drawn from the allsky image are read from the allsky texture
+        // once it is filled, otherwise from the base tile, as `attach_uniforms` draws them
+        let (pixels, tile_size) = if cell.is_root() && from_allsky && self.has_allsky() {
+            (&self.allsky_pixels, self.config.allsky_tile_size())
+        } else {
+            (&self.tile_pixels, self.config.get_tile_size())
+        };
+
+        let value = if let Some(tile) = self.get(cell).filter(|tile| tile.is_on_gpu()) {
             // Index of the texture in the total set of textures
             let tile_idx = tile.idx();
 
             // The size of the global texture containing the tiles
-            let tile_size = self.config.get_tile_size() as f32;
+            let tile_size = tile_size as f32;
 
             // Offset in the slice in pixels
             let mut pos_tex = Vector3::new(
@@ -284,15 +293,14 @@ impl HiPS2DBuffer {
             );
 
             match self.config.get_format().get_pixel_format() {
-                PixelType::RGB8U | PixelType::RGBA8U => self
-                    .tile_pixels
-                    .read_pixel(pos_tex.x, pos_tex.y, pos_tex.z)?,
+                PixelType::RGB8U | PixelType::RGBA8U => {
+                    pixels.read_pixel(pos_tex.x, pos_tex.y, pos_tex.z)?
+                }
                 _ => {
                     let uvy = 1.0 - (dx as f32);
                     pos_tex.y = (uvy * tile_size) as i32;
 
-                    let f64_v = self
-                        .tile_pixels
+                    let f64_v = pixels
                         .read_pixel(pos_tex.x, pos_tex.y, pos_tex.z)?
                         .as_f64()
                         .ok_or("Error unwraping the pixel read value.")?;
@@ -314,6 +322,12 @@ impl HiPS2DBuffer {
 
     pub fn render_allsky(&mut self, flag: bool) {
         self.allsky_rendering = flag;
+    }
+
+    /// Whether the 12 base cells of the allsky texture have been filled, from an allsky image
+    /// or from base tiles of the allsky tile size
+    pub fn has_allsky(&self) -> bool {
+        self.num_root_textures_available as usize >= NUM_HPX_TILES_DEPTH_ZERO
     }
 
     // Get the nearest parent tile found in the CPU buffer
@@ -485,8 +499,15 @@ impl SendUniforms for HiPS2DBuffer {
                 shader.attach_uniforms_from(&texture_uniforms);
             }
 
+            // Without an allsky image, draw the base tiles, which are the first 12 slices of
+            // the tile texture
+            let tex = if self.has_allsky() {
+                &self.allsky_pixels
+            } else {
+                &self.tile_pixels
+            };
             shader
-                .attach_uniform("tex", &self.allsky_pixels)
+                .attach_uniform("tex", tex)
                 .attach_uniform("num_slices", &12);
         } else {
             shader

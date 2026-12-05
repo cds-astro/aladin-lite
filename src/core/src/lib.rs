@@ -151,14 +151,19 @@ impl WebClient {
     /// * `aladin_div_name` - The name of the div where aladin is created
     /// * `shaders` - The list of shader objects containing the GLSL code source
     /// * `resources` - Image resource files
+    /// * `context_attributes` - WebGL context attributes, e.g. `{antialias: false}`
     #[wasm_bindgen(constructor)]
-    pub fn new(aladin_div: &HtmlElement, resources: JsValue) -> Result<WebClient, JsValue> {
+    pub fn new(
+        aladin_div: &HtmlElement,
+        resources: JsValue,
+        context_attributes: JsValue,
+    ) -> Result<WebClient, JsValue> {
         #[cfg(feature = "dbg")]
         panic::set_hook(Box::new(console_error_panic_hook::hook));
 
         //let shaders = serde_wasm_bindgen::from_value(shaders)?;
         let resources = serde_wasm_bindgen::from_value(resources)?;
-        let gl = WebGlContext::new(aladin_div)?;
+        let gl = WebGlContext::new(aladin_div, &context_attributes)?;
 
         let shaders = ShaderManager::new().unwrap_abort();
 

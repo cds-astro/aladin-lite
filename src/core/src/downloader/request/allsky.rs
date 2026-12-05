@@ -146,23 +146,34 @@ impl From<query::Allsky> for AllskyRequest {
                     let raw_bytes = js_sys::Uint8Array::new(&buf).to_vec();
 
                     let FitsImage {
-                        raw_bytes, bitpix, ..
+                        raw_bytes,
+                        bitpix,
+                        width,
+                        height,
+                        ..
                     } = &FitsImage::from_raw_bytes(raw_bytes.as_slice())?[0];
+                    let size = (*width, *height);
                     match bitpix {
                         Bitpix::U8 => {
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawR8ui { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawR8ui { image })
+                                    .collect(),
+                            )
                         }
                         Bitpix::I16 => {
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawR16i { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawR16i { image })
+                                    .collect(),
+                            )
                         }
                         Bitpix::I32 => {
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawR32i { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawR32i { image })
+                                    .collect(),
+                            )
                         }
                         Bitpix::I64 => {
                             let data = unsafe {
@@ -178,14 +189,18 @@ impl From<query::Allsky> for AllskyRequest {
                                     data.len() * 4,
                                 )
                             };
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawR32i { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawR32i { image })
+                                    .collect(),
+                            )
                         }
                         Bitpix::F32 => {
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawRgba8u { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawRgba8u { image })
+                                    .collect(),
+                            )
                         }
                         Bitpix::F64 => {
                             let data = unsafe {
@@ -201,9 +216,11 @@ impl From<query::Allsky> for AllskyRequest {
                                     data.len() * 4,
                                 )
                             };
-                            Ok(handle_allsky_fits(raw_bytes, tile_size, allsky_tile_size)?
-                                .map(|image| ImageType::RawRgba8u { image })
-                                .collect())
+                            Ok(
+                                handle_allsky_fits(raw_bytes, size, tile_size, allsky_tile_size)?
+                                    .map(|image| ImageType::RawRgba8u { image })
+                                    .collect(),
+                            )
                         }
                     }
                 }
@@ -228,6 +245,11 @@ fn handle_allsky_file<F: TextureFormat>(
     tile_size: i32,
 ) -> Result<impl Iterator<Item = ImageBuffer<F>>, JsValue> {
     let d3_tile_allsky_size = std::cmp::min(tile_size, 64);
+    // HiPS 1.0 lets the producer reduce the Allsky cells to any power of two:
+    // read the cell size from the image and bring it to the size used here.
+    let cell_size =
+        allsky_cell_size(image.width(), image.height()).map_err(|e| JsValue::from_str(&e))?;
+    let image = resample_allsky_cells(image, cell_size, d3_tile_allsky_size as u32);
 
     let mut src_idx = 0;
     let tiles = (0..12).map(move |_| {
@@ -269,13 +291,10 @@ fn handle_allsky_file<F: TextureFormat>(
 
 fn handle_allsky_fits<F: TextureFormat>(
     image: &[<F::P as Pixel>::Item],
-
+    (width_allsky_px, height_allsky_px): (u32, u32),
     tile_size: i32,
     allsky_tile_size: i32,
 ) -> Result<impl Iterator<Item = ImageBuffer<F>>, JsValue> {
-    let d3_tile_allsky_size = std::cmp::min(tile_size, 64);
-    let width_allsky_px = 27 * d3_tile_allsky_size;
-    let height_allsky_px = 29 * d3_tile_allsky_size;
     // The fits image layout stores rows in reverse
     let reversed_rows_data = image
         .chunks(width_allsky_px as usize * F::NUM_CHANNELS)
@@ -284,12 +303,7 @@ fn handle_allsky_fits<F: TextureFormat>(
         .copied()
         .collect::<Vec<_>>()
         .into_boxed_slice();
-    let image = ImageBuffer::<F>::new(
-        reversed_rows_data,
-        width_allsky_px as u32,
-        height_allsky_px as u32,
-        1,
-    );
+    let image = ImageBuffer::<F>::new(reversed_rows_data, width_allsky_px, height_allsky_px, 1);
 
     let allsky_tiles_iter =
         handle_allsky_file::<F>(image, allsky_tile_size, tile_size)?.map(move |image| {
@@ -317,6 +331,86 @@ fn handle_allsky_fits<F: TextureFormat>(
     Ok(allsky_tiles_iter)
 }
 
+/// Side in pixels of one order-3 cell of an Allsky image: the mosaic is 27 cells
+/// wide and 29 cells high (HiPS 1.0, section 4.3.2), with power-of-two cells.
+fn allsky_cell_size(width: u32, height: u32) -> Result<u32, String> {
+    let cell = width / 27;
+    if cell == 0 || !width.is_multiple_of(27) || !cell.is_power_of_two() || height < 29 * cell {
+        return Err(format!(
+            "Allsky image of {width}x{height} pixels is not a mosaic of 27 x 29 power-of-two cells"
+        ));
+    }
+    Ok(cell)
+}
+
+/// Nearest-neighbour resampling of an Allsky mosaic from `from` to `to` pixel cells.
+fn resample_allsky_cells<F: TextureFormat>(
+    image: ImageBuffer<F>,
+    from: u32,
+    to: u32,
+) -> ImageBuffer<F> {
+    if from == to {
+        return image;
+    }
+    let (width, height) = (27 * to, 29 * to);
+    let src_width = image.width() as usize;
+    let n = F::NUM_CHANNELS;
+    let mut data = Vec::with_capacity((width * height) as usize * n);
+    for y in 0..height {
+        let sy = (y * from / to) as usize;
+        for x in 0..width {
+            let s = (sy * src_width + (x * from / to) as usize) * n;
+            data.extend_from_slice(&image.data[s..s + n]);
+        }
+    }
+    ImageBuffer::new(data.into_boxed_slice(), width, height, 1)
+}
+
 use al_core::texture::format::RGBA8U;
 
 use crate::Abort;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // An Allsky image whose order-3 cells are uniform, each in its own colour.
+    fn allsky(cell: u32) -> ImageBuffer<RGBA8U> {
+        let (width, height) = (27 * cell, 29 * cell);
+        let mut data = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let idx = (y / cell) * 27 + x / cell;
+                data.extend_from_slice(&[(idx % 256) as u8, (idx / 256) as u8, 7, 255]);
+            }
+        }
+        ImageBuffer::new(data.into_boxed_slice(), width, height, 1)
+    }
+
+    #[test]
+    fn allsky_cell_size_is_read_from_the_image() {
+        assert_eq!(allsky_cell_size(1728, 1856), Ok(64));
+        assert_eq!(allsky_cell_size(864, 928), Ok(32));
+        assert_eq!(allsky_cell_size(27, 29), Ok(1));
+        assert!(allsky_cell_size(1000, 1000).is_err());
+        assert!(allsky_cell_size(27 * 48, 29 * 48).is_err());
+        assert!(allsky_cell_size(864, 900).is_err());
+        assert!(allsky_cell_size(0, 0).is_err());
+    }
+
+    #[test]
+    fn smaller_allsky_cells_give_the_same_base_tiles() {
+        let tiles = |cell| {
+            handle_allsky_file(allsky(cell), 512, 64)
+                .ok()
+                .unwrap()
+                .map(|tile| tile.data)
+                .collect::<Vec<_>>()
+        };
+        let reference = tiles(64);
+        assert_eq!(reference.len(), 12);
+        assert_eq!(tiles(32), reference);
+        assert_eq!(tiles(8), reference);
+        assert_eq!(tiles(128), reference);
+    }
+}

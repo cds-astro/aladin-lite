@@ -1226,17 +1226,14 @@ export let HiPS = (function () {
      * Probe the HiPS at a screen pixel location.
      * 
      * @description
-     * Returns the true pixel value for the pixel located at the given (x, y) pixel screen position.
-     * This method returns the true value coming from the tiles (color or 1 channel fits). It does not take into
-     * account the apply of a transfer function, a colormap, cuts etc... It only returns the true pixel value coming from the tile
-     * 
-     * If you want to retrieve the pixels after apply of a transfer function, colormap, etc... i.e. if you are not looking for
-     * the real HiPS pixel values, then you might be more interested in {@link Aladin#readPixel} instead.
-     * 
+     * For a 2D HiPS, read the tile value before applying cuts, a transfer function or a colormap.
+     * HiPS3D layers return null even when a slice is visible.
+     * Use {@link Aladin#readCanvas} for the displayed RGBA values.
+     *
      * @memberof HiPS
      * @param {number} [x] - x screen pixel coordinate. Default is set to the view center, i.e. half the width in pixels of the aladin lite div.
      * @param {number} [y] - y screen pixel coordinate. Default is set to the view center, i.e. half the height in pixels of the aladin lite div.
-     * @returns {number} - The pixel value coming directly from the tiles
+     * @returns {number|number[]|null} A FITS value, an RGB or RGBA array, or null for a missing tile or a HiPS3D layer.
      */
     HiPS.prototype.readPixel = function (x, y) {
         x = x ?? (this.view.width / 2);

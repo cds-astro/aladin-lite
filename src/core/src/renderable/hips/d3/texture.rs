@@ -164,6 +164,8 @@ pub struct HpxFreqTex {
     /// It is limited to a cube depth of 256 (~ to the max texture size).
     slice_idx: [u32; 8],
 
+    /// Size of the tile
+    tile_size: u16,
     /// Depth of the tile
     num_slices: u16,
     /// Number of slices copied (concerns only HiPSCube)
@@ -270,6 +272,7 @@ impl HpxFreqTex {
             start_time,
             data,
             texture,
+            tile_size,
             num_slices,
             num_stored_slices,
         })
@@ -334,6 +337,23 @@ impl HpxFreqTex {
             data.read_pixel(x, y, z)
         } else {
             None
+        }
+    }
+
+    /// Texel box of the 3D texture holding data, as its first texel and its size.
+    /// A FITS cubic tile can be trimmed: only its NAXIS1/2/3 data block is stored,
+    /// at the TRIM1/2/3 offset, and the rest of the texture holds no data.
+    pub fn data_box(&self) -> ([f32; 3], [f32; 3]) {
+        let (size, depth) = (self.tile_size as f32, self.num_slices as f32);
+        match &self.data {
+            Some(HpxFreqData::Fits { trim, naxis, .. }) => (
+                [trim.0 as f32, trim.1 as f32, trim.2 as f32],
+                [naxis.0 as f32, naxis.1 as f32, naxis.2 as f32],
+            ),
+            // nothing has been written into the texture yet
+            None if self.num_stored_slices == 0 => ([0.0; 3], [0.0; 3]),
+            // JPEG/PNG cubic tiles, and the slices of a HiPS cube, fill the whole texture
+            _ => ([0.0; 3], [size, size, depth]),
         }
     }
 

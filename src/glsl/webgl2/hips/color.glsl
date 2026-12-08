@@ -96,12 +96,12 @@ vec4 uvw2c_f32(vec3 uv) {
 
 vec4 uvw2c_i32(vec3 uv) {
     float val = float(decode_i32(texture(tex, uv).rgba));
-    return mix(val2c(val), vec4(0.0), float(val == -1.0));
+    return val2c(val);
 }
 
 vec4 uvw2c_i16(vec3 uv) {
     float val = float(decode_i16(texture(tex, uv).rg));
-    return mix(val2c(val), vec4(0.0), float(val == -1.0));
+    return val2c(val);
 }
 
 vec4 uvw2c_u8(vec3 uv) {

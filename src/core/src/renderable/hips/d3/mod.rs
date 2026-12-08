@@ -1099,8 +1099,13 @@ impl HiPS3D {
                 // to a shader. It is 32 in my case
                 let shaderbound = shader.bind(&self.gl);
 
+                let tile = self.buffer.get(cell).unwrap_abort();
+                // The shader is shared by all the tiles: send the data box of each one
+                let (data_box_min, data_box_size) = tile.data_box();
                 shaderbound
-                    .attach_uniform("tex", &self.buffer.get(cell).unwrap_abort().texture)
+                    .attach_uniform("tex", &tile.texture)
+                    .attach_uniform("data_box_min", &data_box_min)
+                    .attach_uniform("data_box_size", &data_box_size)
                     .attach_uniforms_from(&self.buffer)
                     .attach_uniforms_with_params_from(colormap, colormaps)
                     .attach_uniforms_from(cfg)

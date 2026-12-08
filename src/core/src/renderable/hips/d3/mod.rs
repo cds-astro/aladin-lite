@@ -430,10 +430,7 @@ impl HiPS3D {
         match cfg.dataproduct_type {
             DataproductType::Cube => {
                 // Usual tile fetching heuristic similar to HiPS2D but with a channel
-                let channel_idx = (((self.cursor.get_freq().0 - cfg.em_min.unwrap_abort().0)
-                    / (cfg.em_max.unwrap_abort().0 - cfg.em_min.unwrap_abort().0))
-                    * (cfg.get_cube_depth().unwrap_abort() as f64))
-                    as u64;
+                let channel_idx = self.cube_channel().unwrap_abort();
                 let tile_depth = 32;
 
                 let tiles_iter = camera
@@ -737,6 +734,16 @@ impl HiPS3D {
         self.cursor.get_freq()
     }
 
+    /// Channel of an older HiPS cube (dataproduct_type = cube) at the current frequency
+    fn cube_channel(&self) -> Option<u64> {
+        let cfg = self.get_config();
+        (cfg.dataproduct_type == DataproductType::Cube).then(|| {
+            (((self.get_freq().0 - cfg.em_min.unwrap_abort().0)
+                / (cfg.em_max.unwrap_abort().0 - cfg.em_min.unwrap_abort().0))
+                * (cfg.get_cube_depth().unwrap_abort() as f64)) as u64
+        })
+    }
+
     pub fn get_freq_window(&self) -> [Freq; 2] {
         self.cursor.get_freq_window()
     }
@@ -770,10 +777,9 @@ impl HiPS3D {
         let dataproduct_type = cfg.dataproduct_type;
         let max_depth_tile = cfg.max_depth_tile;
 
-        let em_min = cfg.em_min;
-        let em_max = cfg.em_max;
-        let cube_depth = cfg.get_cube_depth();
         let max_depth_freq = cfg.max_depth_freq;
+
+        let cube_channel = self.cube_channel();
 
         for cell in &self.hpx_cells_in_view {
             // filter textures that are not in the moc
@@ -810,14 +816,9 @@ impl HiPS3D {
                     }
                 }
                 DataproductType::Cube => {
-                    let channel_idx = (((self.get_freq().0 - em_min.unwrap_abort().0)
-                        / (em_max.unwrap_abort().0 - em_min.unwrap_abort().0))
-                        * (cube_depth.unwrap_abort() as f64))
-                        as u64;
-
                     let tile_depth = 32;
 
-                    let f_hash = channel_idx / tile_depth;
+                    let f_hash = cube_channel.unwrap_abort() / tile_depth;
 
                     let hpx_f_cell =
                         HEALPixFreqCell::new(*cell, f_hash, Frequency::<u64>::MAX_DEPTH);
@@ -866,6 +867,12 @@ impl HiPS3D {
                     None
                 };
 
+                // The 2D tiles of an older HiPS cube fill its textures (of 32 slices) slice by
+                // slice: draw a texture only if the slice of the channel has arrived
+                let hpx_cell_texture = hpx_cell_texture.filter(|texture| {
+                    cube_channel.is_none_or(|channel| texture.contains_slice((channel % 32) as u16))
+                });
+
                 if let Some(texture) = hpx_cell_texture {
                     let texture_cell = texture.cell.clone();
                     // The slice is sure to be contained so we can unwrap
@@ -885,13 +892,10 @@ impl HiPS3D {
                             (f_hash - f_hash_0) as f32 / (f_hash_1 - f_hash_0) as f32
                         }
                         DataproductType::Cube => {
-                            let channel_idx = (((self.get_freq().0 - em_min.unwrap_abort().0)
-                                / (em_max.unwrap_abort().0 - em_min.unwrap_abort().0))
-                                * (cube_depth.unwrap_abort() as f64))
-                                as u64;
                             let tile_depth = 32;
 
-                            ((channel_idx % tile_depth) as f32) / (tile_depth as f32 - 1.0)
+                            ((cube_channel.unwrap_abort() % tile_depth) as f32)
+                                / (tile_depth as f32 - 1.0)
                         }
                         _ => unreachable!(),
                     };

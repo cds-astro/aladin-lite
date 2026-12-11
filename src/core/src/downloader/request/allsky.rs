@@ -4,7 +4,7 @@ use crate::renderable::CreatorDid;
 use al_core::image::fits::FitsImage;
 use al_core::image::ImageType;
 use al_core::texture::format::PixelType;
-use fitsrs::hdu::header::Bitpix;
+use fitsrs::hdu::header::{Bitpix, ValueMap};
 
 use super::{Request, RequestType};
 use crate::downloader::QueryId;
@@ -152,6 +152,7 @@ impl From<query::Allsky> for AllskyRequest {
                     let buf = JsFuture::from(resp.array_buffer()?).await?;
                     let raw_bytes = js_sys::Uint8Array::new(&buf).to_vec();
 
+                    let fits = &FitsImage::from_raw_bytes(raw_bytes.as_slice())?[0];
                     let FitsImage {
                         raw_bytes,
                         bitpix,
@@ -160,9 +161,20 @@ impl From<query::Allsky> for AllskyRequest {
                         bscale,
                         bzero,
                         blank,
+                        header,
                         ..
-                    } = &FitsImage::from_raw_bytes(raw_bytes.as_slice())?[0];
+                    } = fits;
                     let size = (*width, *height);
+                    let restored;
+                    let (raw_bytes, size) = match allsky_trim(header, size)
+                        .map_err(|error| JsValue::from_str(&error))?
+                    {
+                        Some(trim) => {
+                            restored = fits.untrimmed(trim.offset, trim.full_size)?;
+                            (restored.as_slice(), trim.full_size)
+                        }
+                        None => (raw_bytes.as_ref(), size),
+                    };
                     fits_params_cloned.set(Some(FitsParams {
                         bscale: *bscale,
                         bzero: *bzero,
@@ -358,6 +370,51 @@ fn allsky_cell_size(width: u32, height: u32) -> Result<u32, String> {
     Ok(cell)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct AllskyTrim {
+    offset: (u32, u32),
+    full_size: (u32, u32),
+}
+
+// Bound the browser allocation before expanding a header's claimed dimensions. Twice the
+// usual 64-pixel cell caps a 27 x 29 mosaic of 8-byte samples at 102,629,376 bytes.
+const MAX_TRIMMED_ALLSKY_CELL: u32 = 128;
+
+/// Offset and original size of an Allsky image trimmed with the keywords of the draft
+/// HiPS 2.0 for FITS tiles (4.3.2): `TRIMn` is the unstored leading margin of axis n
+/// (0 if absent) and `ONAXISn` the original length of that axis (`NAXISn` if absent).
+/// `None` if the image is not trimmed.
+fn allsky_trim(header: &ValueMap, size: (u32, u32)) -> Result<Option<AllskyTrim>, String> {
+    let axis = |trim: &str, original: &str, stored: u32| -> Result<(u32, u32), String> {
+        let value = |name: &str, default: u32| match header.get(name) {
+            None => Ok(default),
+            Some(_) => header
+                .get_parsed::<u32>(name)
+                .map_err(|_| format!("Allsky {name} is not a non-negative integer")),
+        };
+        let (offset, full) = (value(trim, 0)?, value(original, stored)?);
+        if !offset.checked_add(stored).is_some_and(|end| end <= full) {
+            return Err(format!("Trimmed Allsky does not fit in its {original}"));
+        }
+        Ok((offset, full))
+    };
+    let (x, width) = axis("TRIM1", "ONAXIS1", size.0)?;
+    let (y, height) = axis("TRIM2", "ONAXIS2", size.1)?;
+    if (width, height) == size {
+        return Ok(None);
+    }
+    if width > 27 * MAX_TRIMMED_ALLSKY_CELL || height > 29 * MAX_TRIMMED_ALLSKY_CELL {
+        return Err(format!(
+            "Trimmed Allsky full size {width}x{height} is too large"
+        ));
+    }
+    allsky_cell_size(width, height)?;
+    Ok(Some(AllskyTrim {
+        offset: (x, y),
+        full_size: (width, height),
+    }))
+}
+
 /// Nearest-neighbour resampling of an Allsky mosaic from `from` to `to` pixel cells.
 fn resample_allsky_cells<F: TextureFormat>(
     image: ImageBuffer<F>,
@@ -388,6 +445,163 @@ use crate::Abort;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use al_core::texture::format::R16I;
+    use std::ops::Range;
+
+    fn image_bytes(size: (u32, u32), bitpix: i8, cards: &[(&str, &str)], pixels: &[u8]) -> Vec<u8> {
+        let mut header = vec![
+            format!("{:<8}= {:>20}", "SIMPLE", "T"),
+            format!("{:<8}= {:>20}", "BITPIX", bitpix),
+            format!("{:<8}= {:>20}", "NAXIS", 2),
+            format!("{:<8}= {:>20}", "NAXIS1", size.0),
+            format!("{:<8}= {:>20}", "NAXIS2", size.1),
+        ];
+        header.extend(
+            cards
+                .iter()
+                .map(|(key, value)| format!("{key:<8}= {value:>20}")),
+        );
+        header.push("END".into());
+        let mut fits: Vec<u8> = header
+            .into_iter()
+            .flat_map(|card| format!("{card:<80}").into_bytes())
+            .collect();
+        fits.resize(fits.len().div_ceil(2880) * 2880, b' ');
+        fits.extend_from_slice(pixels);
+        fits.resize(fits.len().div_ceil(2880) * 2880, 0);
+        fits
+    }
+
+    // The base tiles the FITS branch of the request makes of an Allsky file.
+    fn base_tiles<F: TextureFormat<P: Pixel<Item = u8>>>(bytes: &[u8]) -> Vec<Box<[u8]>> {
+        let fits = &FitsImage::from_raw_bytes(bytes).ok().unwrap()[0];
+        let size = (fits.width, fits.height);
+        let (raw_bytes, size) = match allsky_trim(&fits.header, size).unwrap() {
+            Some(trim) => (
+                fits.untrimmed(trim.offset, trim.full_size).unwrap(),
+                trim.full_size,
+            ),
+            None => (fits.raw_bytes.to_vec(), size),
+        };
+        handle_allsky_fits::<F>(&raw_bytes, size, 8, 64)
+            .ok()
+            .unwrap()
+            .map(|tile| tile.data)
+            .collect()
+    }
+
+    #[test]
+    fn trimmed_allsky_gives_the_base_tiles_of_the_full_one() {
+        // A 27 x 29 mosaic that holds data in the file columns 4..20 and rows 7..23 only
+        let (cols, rows): (Range<usize>, Range<usize>) = (4..20, 7..23);
+        let mosaic = |sample: &dyn Fn(Option<usize>) -> Vec<u8>, cols: &Range<usize>| {
+            let pixel =
+                |y, x| sample((cols.contains(&x) && rows.contains(&y)).then_some(27 * y + x));
+            let full: Vec<u8> = (0..29)
+                .flat_map(|y| (0..27).flat_map(move |x| pixel(y, x)))
+                .collect();
+            let stored: Vec<u8> = rows
+                .clone()
+                .flat_map(|y| cols.clone().flat_map(move |x| pixel(y, x)))
+                .collect();
+            (full, stored)
+        };
+        let size = (16, 16);
+        let draft = [
+            ("TRIM1", "4"),
+            ("ONAXIS1", "27"),
+            ("TRIM2", "7"),
+            ("ONAXIS2", "29"),
+        ];
+        // TRIM2 counts from the first row of the file: not from the other end
+        let upside_down = [draft[0], draft[1], ("TRIM2", "6"), draft[3]];
+
+        let float = |p: Option<usize>| p.map_or(f32::NAN, |p| p as f32).to_be_bytes().to_vec();
+        let (full, stored) = mosaic(&float, &cols);
+        let reference = base_tiles::<RGBA8U>(&image_bytes((27, 29), -32, &[], &full));
+        assert_eq!(reference.len(), 12);
+        let trimmed = |cards| base_tiles::<RGBA8U>(&image_bytes(size, -32, cards, &stored));
+        assert_eq!(trimmed(&draft), reference);
+        assert_ne!(trimmed(&upside_down), reference);
+
+        // Integers are filled with the raw BLANK value, whatever BSCALE and BZERO are
+        let int = |p: Option<usize>| p.map_or(-123, |p| p as i16).to_be_bytes().to_vec();
+        let scale = [("BLANK", "-123"), ("BSCALE", "2"), ("BZERO", "30")];
+        let (full, stored) = mosaic(&int, &cols);
+        let reference = base_tiles::<R16I>(&image_bytes((27, 29), 16, &scale, &full));
+        let cards = [&draft[..], &scale].concat();
+        assert_eq!(
+            base_tiles::<R16I>(&image_bytes(size, 16, &cards, &stored)),
+            reference
+        );
+
+        // An axis without keywords is not trimmed
+        let (full, stored) = mosaic(&int, &(0..27));
+        let reference = base_tiles::<R16I>(&image_bytes((27, 29), 16, &scale, &full));
+        let cards = [&draft[2..], &scale].concat();
+        assert_eq!(
+            base_tiles::<R16I>(&image_bytes((27, 16), 16, &cards, &stored)),
+            reference
+        );
+    }
+
+    #[test]
+    fn allsky_trim_reads_the_draft_keywords() {
+        let size = (27, 1);
+        let check = |cards| {
+            let bytes = image_bytes(size, 8, cards, &[1; 27]);
+            let fits = &FitsImage::from_raw_bytes(&bytes).ok().unwrap()[0];
+            allsky_trim(&fits.header, size)
+        };
+        let trim = |y, height| {
+            Ok(Some(AllskyTrim {
+                offset: (0, y),
+                full_size: (27, height),
+            }))
+        };
+        assert_eq!(check(&[("TRIM2", "5"), ("ONAXIS2", "29")]), trim(5, 29));
+        assert_eq!(check(&[("TRIM2", "28"), ("ONAXIS2", "29")]), trim(28, 29));
+        assert_eq!(check(&[("ONAXIS2", "3712")]), trim(0, 3712));
+        // Not trimmed, also with the prototype keywords of hipsgen 12.0 to 12.5: they are not read
+        for cards in [
+            &[][..],
+            &[("TRIM1", "0"), ("TRIM2", "0")],
+            &[("ONAXIS1", "27"), ("ONAXIS2", "1")],
+            &[("YTRIM", "5"), ("ZNAXIS2", "29")],
+        ] {
+            assert_eq!(check(cards), Ok(None), "{:?}", cards);
+        }
+        for cards in [
+            &[("TRIM2", "1")][..],
+            &[("TRIM2", "-1"), ("ONAXIS2", "29")],
+            &[("TRIM2", "1.5"), ("ONAXIS2", "29")],
+            &[("TRIM2", "4294967295"), ("ONAXIS2", "29")],
+            &[("TRIM2", "29"), ("ONAXIS2", "29")],
+            &[("ONAXIS2", "0")],
+            &[("ONAXIS2", "28")],
+            &[("ONAXIS2", "3713")],
+            &[("ONAXIS1", "28"), ("ONAXIS2", "29")],
+        ] {
+            assert!(check(cards).is_err(), "{:?}", cards);
+        }
+    }
+
+    #[test]
+    fn trimmed_integers_require_a_blank_in_range() {
+        let untrimmed = |bitpix, cards, pixels: &[u8]| {
+            let bytes = image_bytes((1, 1), bitpix, cards, pixels);
+            let fits = &FitsImage::from_raw_bytes(&bytes).ok().unwrap()[0];
+            fits.untrimmed((1, 0), (2, 1))
+        };
+        assert_eq!(untrimmed(8, &[("BLANK", "255")], &[7]), Ok(vec![255, 7]));
+        for cards in [&[][..], &[("BLANK", "256")], &[("BLANK", "-1")]] {
+            assert!(untrimmed(8, cards, &[7]).is_err(), "{:?}", cards);
+        }
+        // 64-bit integers are drawn as i32
+        let pixel = 7_i64.to_be_bytes();
+        assert!(untrimmed(64, &[("BLANK", "-2147483648")], &pixel).is_ok());
+        assert!(untrimmed(64, &[("BLANK", "-2147483649")], &pixel).is_err());
+    }
 
     // An Allsky image whose order-3 cells are uniform, each in its own colour.
     fn allsky(cell: u32) -> ImageBuffer<RGBA8U> {

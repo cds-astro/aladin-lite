@@ -209,6 +209,64 @@ impl<'a> FitsImage<'a> {
     }
 }
 
+impl FitsImage<'_> {
+    /// The image as it was before a "trim" (draft HiPS 2.0, 4.3.2) removed its blank borders:
+    /// a raster of `size` pixels in FITS file order that holds the stored pixels at `offset`
+    /// and blank pixels elsewhere, NaN for floating-point data and the raw `BLANK` value for
+    /// integers.
+    pub fn untrimmed(&self, offset: (u32, u32), size: (u32, u32)) -> Result<Vec<u8>, &'static str> {
+        let blank = self.blank_pixel()?;
+        let n = blank.len();
+        let row = self.width as usize * n;
+        let fits = |offset: u32, stored: u32, full: u32| {
+            offset.checked_add(stored).is_some_and(|end| end <= full)
+        };
+        if self.depth != 1
+            || !fits(offset.0, self.width, size.0)
+            || !fits(offset.1, self.height, size.1)
+            || self.raw_bytes.len() != row * self.height as usize
+        {
+            return Err("A trimmed FITS image does not fit in its original size");
+        }
+        let (width, height) = (size.0 as usize, size.1 as usize);
+        let num_pixels = width
+            .checked_mul(height)
+            .filter(|num_pixels| num_pixels.checked_mul(n).is_some())
+            .ok_or("The original size of a trimmed FITS image is too large")?;
+        let mut full = blank.repeat(num_pixels);
+        if row > 0 {
+            let start = offset.0 as usize * n;
+            for (dst, src) in full
+                .chunks_exact_mut(width * n)
+                .skip(offset.1 as usize)
+                .zip(self.raw_bytes.chunks_exact(row))
+            {
+                dst[start..start + row].copy_from_slice(src);
+            }
+        }
+        Ok(full)
+    }
+
+    fn blank_pixel(&self) -> Result<Vec<u8>, &'static str> {
+        let (min, max) = match self.bitpix {
+            Bitpix::F32 => return Ok(f32::NAN.to_be_bytes().to_vec()),
+            Bitpix::F64 => return Ok(f64::NAN.to_be_bytes().to_vec()),
+            Bitpix::U8 => (0, i64::from(u8::MAX)),
+            Bitpix::I16 => (i64::from(i16::MIN), i64::from(i16::MAX)),
+            // 64-bit integer pixels are converted to i32 for rendering.
+            Bitpix::I32 | Bitpix::I64 => (i64::from(i32::MIN), i64::from(i32::MAX)),
+        };
+        let blank = self
+            .header
+            .get_parsed::<i64>("BLANK")
+            .map_err(|_| "A trimmed integer FITS image requires an integer BLANK value")?;
+        if !(min..=max).contains(&blank) {
+            return Err("The BLANK of a trimmed FITS image is outside the rendered integer range");
+        }
+        Ok(blank.to_be_bytes()[8 - self.bitpix.byte_size()..].to_vec())
+    }
+}
+
 use crate::{image::Image, texture::Tex3D};
 impl Image for FitsImage<'_> {
     fn insert_into_3d_texture<T: Tex3D>(

@@ -12,6 +12,12 @@
     A.init.then(() => {
         aladin = A.aladin('#aladin-lite-div', {target: 'NGC 1367', fov: 360, samp: false, projection: 'AIT', fullScreen: true, showContextMenu: true});
 
+        let panstarrs= aladin.createImageSurvey("panstarrs", "PanSTARRS",
+        "https://alasky.cds.unistra.fr/Pan-STARRS/DR1/color-i-r-g/",
+        "equatorial", 11, { imgFormat: 'jpeg' });
+
+        aladin.setOverlayImageLayer("panstarrs");
+
         A.catalogFromURL('https://raw.githubusercontent.com/VisIVOLab/SKA-Discovery-Service-Mockup/main/ObsCore/ObsCore_003.xml', {onClick: 'showTable', hoverColor: 'purple', onlyFootprints: true}, (catalog) => {
             aladin.addCatalog(catalog)
         });

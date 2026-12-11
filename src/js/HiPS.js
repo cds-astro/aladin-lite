@@ -338,6 +338,7 @@ export let HiPS = (function () {
         this.skyFraction = options && options.skyFraction;
         // Image format Required
         this.imgFormat = options && options.imgFormat;
+
         this.formats = (options && options.formats) || (this.imgFormat && [this.imgFormat]);
         this.defaultFitsMinCut = options && options.defaultFitsMinCut;
         this.defaultFitsMaxCut = options && options.defaultFitsMaxCut;
@@ -645,12 +646,12 @@ export let HiPS = (function () {
                 return "webp";
             } else if (formats.indexOf("png") >= 0) {
                 return "png";
-            } else if (formats.indexOf("jpeg") >= 0) {
+            } else if (formats.indexOf("jpeg") >= 0 || formats.indexOf("jpg") >= 0) {
                 return "jpeg";
             } else if (formats.indexOf("fits") >= 0) {
                 return "fits";
             } else if (formats.indexOf("fits.fz") >= 0) {
-                return "fits";
+                return "fits.fz";
             } else {
                 throw (
                     "Unsupported format(s) found in the properties: " +
@@ -1056,7 +1057,6 @@ export let HiPS = (function () {
         if (cutFormat === "jpg") {
             cutFormat = "jpeg";
         }
-
         
         let minCut = options && options.minCut;
         if (minCut instanceof Object) {
@@ -1123,7 +1123,7 @@ export let HiPS = (function () {
             }
 
             if (!["fits", "png", "jpeg", "webp", "fits.fz"].includes(imgFormat)) {
-                console.warn('Formats must lie in ["fits", "png", "jpg", "webp"]. imgFormat option property ignored');
+                console.warn('Formats must lie in ["fits", "png", "jpeg", "webp"]. imgFormat option property ignored');
             } else {
                 // Passed the check, we erase the image format with the new one
                 // We do nothing if the imgFormat is the same

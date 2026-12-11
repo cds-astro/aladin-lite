@@ -37,7 +37,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{RequestCredentials, RequestInit, Response};
+use web_sys::{RequestCredentials, RequestInit, Response, AbortSignal};
 
 use al_core::{image::raw::ImageBuffer, texture::pixel::Pixel};
 use wasm_bindgen::JsCast;
@@ -46,8 +46,9 @@ use wasm_bindgen::JsValue;
 async fn query_allsky(
     url: &str,
     credentials: RequestCredentials,
+    signal: AbortSignal
 ) -> Result<ImageBuffer<RGBA8U>, JsValue> {
-    let image = super::query_html_image(url, credentials).await?;
+    let image = super::query_html_image(url, credentials, &signal).await?;
 
     // The image has been received here
     let document = web_sys::window().unwrap_abort().document().unwrap_abort();
@@ -92,10 +93,10 @@ impl From<query::Allsky> for AllskyRequest {
         let fits_params = Rc::new(Cell::new(None));
         let fits_params_cloned = fits_params.clone();
 
-        let request = Request::new(async move {
+        let request = Request::new_abortable(async move |signal| {
             match channel {
                 PixelType::RGB8U => {
-                    let allsky = query_allsky(&url_clone, credentials).await?;
+                    let allsky = query_allsky(&url_clone, credentials, signal).await?;
 
                     let allsky_tiles =
                         handle_allsky_file::<RGBA8U>(allsky, allsky_tile_size, tile_size)?
@@ -122,7 +123,7 @@ impl From<query::Allsky> for AllskyRequest {
                     Ok(allsky_tiles)
                 }
                 PixelType::RGBA8U => {
-                    let allsky = query_allsky(&url_clone, credentials).await?;
+                    let allsky = query_allsky(&url_clone, credentials, signal).await?;
 
                     let allsky_tiles = handle_allsky_file(allsky, allsky_tile_size, tile_size)?
                         .map(|image| ImageType::RawRgba8u { image })
@@ -135,6 +136,7 @@ impl From<query::Allsky> for AllskyRequest {
                     opts.method("GET");
                     opts.mode(mode);
                     opts.credentials(credentials);
+                    opts.signal(Some(&signal));
                     let window = web_sys::window().unwrap_abort();
 
                     let request = web_sys::Request::new_with_str_and_init(&url_clone, &opts)?;
@@ -217,6 +219,8 @@ impl From<query::Allsky> for AllskyRequest {
                 }
             }
         });
+
+        let request = request.expect("Abort controller could not be initialized");
 
         Self {
             id,

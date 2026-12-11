@@ -233,6 +233,10 @@ impl CameraViewPort {
         self.view_hpx_cells.get_cov(frame)
     }
 
+    pub fn intersects_hpx_cell(&self, cell: &HEALPixCell) -> bool {
+        self.view_hpx_cells.intersects_hpx_cell(cell, self.coo_sys)
+    }
+
     pub fn get_hpx_cells(&self, depth: u8, frame: CooSystem) -> Vec<HEALPixCell> {
         self.view_hpx_cells.get_cells(depth, frame)
     }

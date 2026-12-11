@@ -110,9 +110,9 @@ impl TileFetcherQueue {
         //if !self.query_set.contains(&query) {
         // discard too old tile queries
         // this may not be the best thing to do but
-        if self.queries.len() > MAX_QUERY_QUEUE_LENGTH {
-            self.queries.pop_front();
-        }
+        //if self.queries.len() > MAX_QUERY_QUEUE_LENGTH {
+        //    self.queries.pop_front();
+        //}
         self.queries.push_back(query.clone());
     }
 
@@ -174,7 +174,7 @@ impl TileFetcherQueue {
         }
 
         let mut num_fetched_tile = 0;
-        while num_fetched_tile < MAX_NUM_TILE_FETCHING && !self.queries.is_empty() {
+        while !self.queries.is_empty() {
             let query = self.queries.pop_back().unwrap_abort();
 
             if let Ok(query) = self.check_in_file_list(query) {
@@ -218,7 +218,7 @@ impl TileFetcherQueue {
                     100,
                 );
             }
-            // Do not ask for allsky for HiPS3D
+            // No Allsky for HiPS3D
             HiPS::D3(_) => (),
         }
 

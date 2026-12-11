@@ -623,10 +623,6 @@ impl App {
             // 1. Surveys must be aware of the new available tiles
             //self.hipss.set_available_tiles(&available_tiles);
             // 2. Get the resolved tiles and push them to the image hipss
-            /*let is_there_new_available_tiles = self
-            .downloader
-            .get_resolved_tiles(/*&available_tiles, */&mut self.hipss);*/
-            //self.tile_fetcher.clear();
 
             if self.request_for_new_tiles
                 && Time::now() - self.last_time_request_for_new_tiles > DeltaTime::from(500.0)
@@ -652,7 +648,8 @@ impl App {
             //}
         }
 
-        let rscs_received = self.downloader.borrow_mut().get_received_resources();
+        let rscs_received = self.downloader.borrow_mut()
+            .get_received_resources(&self.camera);
 
         let mut tile_copied = false;
 

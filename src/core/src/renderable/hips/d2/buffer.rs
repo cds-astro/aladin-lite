@@ -271,13 +271,12 @@ impl HiPS2DBuffer {
         from_allsky: bool,
     ) -> Result<JsValue, JsValue> {
         // Base cells of a view drawn from the allsky image are read from the allsky texture
-        // once an allsky image has been uploaded, otherwise from the base tile
-        let (pixels, tile_size) =
-            if cell.is_root() && from_allsky && self.num_root_textures_available > 0 {
-                (&self.allsky_pixels, self.config.allsky_tile_size())
-            } else {
-                (&self.tile_pixels, self.config.get_tile_size())
-            };
+        // once it is filled, otherwise from the base tile, as `attach_uniforms` draws them
+        let (pixels, tile_size) = if cell.is_root() && from_allsky && self.has_allsky() {
+            (&self.allsky_pixels, self.config.allsky_tile_size())
+        } else {
+            (&self.tile_pixels, self.config.get_tile_size())
+        };
 
         let value = if let Some(tile) = self.get(cell).filter(|tile| tile.is_on_gpu()) {
             // Index of the texture in the total set of textures
@@ -323,6 +322,12 @@ impl HiPS2DBuffer {
 
     pub fn render_allsky(&mut self, flag: bool) {
         self.allsky_rendering = flag;
+    }
+
+    /// Whether the 12 base cells of the allsky texture have been filled, from an allsky image
+    /// or from base tiles of the allsky tile size
+    pub fn has_allsky(&self) -> bool {
+        self.num_root_textures_available as usize >= NUM_HPX_TILES_DEPTH_ZERO
     }
 
     // Get the nearest parent tile found in the CPU buffer
@@ -494,8 +499,15 @@ impl SendUniforms for HiPS2DBuffer {
                 shader.attach_uniforms_from(&texture_uniforms);
             }
 
+            // Without an allsky image, draw the base tiles, which are the first 12 slices of
+            // the tile texture
+            let tex = if self.has_allsky() {
+                &self.allsky_pixels
+            } else {
+                &self.tile_pixels
+            };
             shader
-                .attach_uniform("tex", &self.allsky_pixels)
+                .attach_uniform("tex", tex)
                 .attach_uniform("num_slices", &12);
         } else {
             shader

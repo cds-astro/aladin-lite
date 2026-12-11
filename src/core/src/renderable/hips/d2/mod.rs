@@ -207,14 +207,14 @@ pub fn get_raytracer_shader<'a>(
     }
 }
 
-/// Whether a view is drawn from the base (allsky) textures: when ray tracing, or while the
-/// camera asks for no finer pixels than the order 3 sub-tiles of the allsky image
-/// (min(tile size, 64) pixels)
-fn draws_allsky(raytracing: bool, camera_tile_depth: u8, tile_size: i32) -> bool {
+/// Whether the view is drawn from the base cells with the ray tracer: when ray tracing, or,
+/// once an allsky image is loaded, while the camera asks for no finer pixels than its order 3
+/// sub-tiles (min(tile size, 64) pixels). Otherwise the rasterizer draws the loaded tiles.
+fn draws_allsky(raytracing: bool, camera_tile_depth: u8, tile_size: i32, has_allsky: bool) -> bool {
     let pixel_order = camera_tile_depth as u32 + crate::math::utils::log_2_unchecked(tile_size);
     let allsky_pixel_order = 3 + crate::math::utils::log_2_unchecked(tile_size.min(64));
 
-    raytracing || pixel_order <= allsky_pixel_order
+    raytracing || (has_allsky && pixel_order <= allsky_pixel_order)
 }
 
 pub struct HiPS2D {
@@ -493,6 +493,7 @@ impl HiPS2D {
                 camera.is_raytracing(proj),
                 camera.get_tile_depth(),
                 cfg.get_tile_size(),
+                self.buffer.has_allsky(),
             );
             let depth = if from_allsky {
                 0
@@ -805,6 +806,7 @@ impl HiPS2D {
             camera.is_raytracing(proj),
             camera.get_tile_depth(),
             self.get_config().get_tile_size(),
+            self.buffer.has_allsky(),
         );
 
         self.buffer.render_allsky(draw_allsky);
@@ -916,14 +918,18 @@ mod tests {
 
     #[test]
     fn allsky_drawn_while_its_pixels_suffice() {
-        // 64-pixel tiles: allsky sub-tiles of 64 pixels, up to camera tile depth 3
-        assert!((0..=3).all(|depth| draws_allsky(false, depth, 64)));
-        assert!(!draws_allsky(false, 4, 64));
-        // 128- and 512-pixel tiles: up to tile depth 2 and 0
-        assert!(draws_allsky(false, 2, 128) && !draws_allsky(false, 3, 128));
-        assert!(draws_allsky(false, 0, 512) && !draws_allsky(false, 1, 512));
+        // `draw` and `read_pixel` both decide with this helper, so readPixel reads where the
+        // view draws.
+        // With an allsky image: up to camera tile depth 3 for 64-pixel tiles, 2 for 128, 0 for 512
+        assert!((0..=3).all(|depth| draws_allsky(false, depth, 64, true)));
+        assert!(!draws_allsky(false, 4, 64, true));
+        assert!(draws_allsky(false, 2, 128, true) && !draws_allsky(false, 3, 128, true));
+        assert!(draws_allsky(false, 0, 512, true) && !draws_allsky(false, 1, 512, true));
         // wider tiles only when ray tracing
-        assert!(!draws_allsky(false, 0, 1024));
-        assert!(draws_allsky(true, 5, 1024));
+        assert!(!draws_allsky(false, 0, 1024, true));
+        // Without one, the rasterizer draws (and readPixel reads) the tiles of the camera depth
+        assert!((0..=3).all(|depth| !draws_allsky(false, depth, 64, false)));
+        // Ray tracing has no other path
+        assert!(draws_allsky(true, 0, 64, false) && draws_allsky(true, 5, 1024, true));
     }
 }

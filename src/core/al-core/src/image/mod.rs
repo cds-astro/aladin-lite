@@ -299,13 +299,17 @@ impl Image for ImageType {
         match self {
             ImageType::FitsRawBytes {
                 raw_bytes: raw_bytes_buf,
-                ..
+                size,
             } => {
                 let raw_bytes = raw_bytes_buf.to_vec();
 
                 let images = FitsImage::from_raw_bytes(&raw_bytes)?;
                 for image in images {
-                    image.insert_into_3d_texture(textures, offset)?
+                    // A trimmed 2D tile does not cover its texture layer, which holds
+                    // zeros or the tile drawn there before: upload its margins as well
+                    image
+                        .untrimmed_tile(*size)
+                        .insert_into_3d_texture(textures, offset)?
                 }
             }
             ImageType::Canvas { canvas } => canvas.insert_into_3d_texture(textures, offset)?,

@@ -587,6 +587,41 @@ mod tests {
     }
 
     #[test]
+    fn trimmed_tile_gets_its_blank_margins_back() {
+        let tile = |size, cards: &[(&str, &str)]| {
+            let bytes = image_bytes((2, 1), 8, cards, &[1, 2]);
+            let fits = FitsImage::from_raw_bytes(&bytes).ok().unwrap().remove(0);
+            let fits = fits.untrimmed_tile(size);
+            let placed = (fits.trim1, fits.trim2, fits.width, fits.height);
+            (placed, fits.raw_bytes.into_owned())
+        };
+        let size = (4, 2, 1);
+        let draft = [
+            ("TRIM1", "1"),
+            ("ONAXIS1", "4"),
+            ("TRIM2", "1"),
+            ("ONAXIS2", "2"),
+        ];
+        let blank = [&draft[..], &[("BLANK", "9")]].concat();
+        let full = ((0, 0, 4, 2), vec![9, 9, 9, 9, 9, 1, 2, 9]);
+        assert_eq!(tile(size, &blank), full);
+        // ONAXISn alone: a tile trimmed at its end
+        let end = [("ONAXIS1", "4"), ("ONAXIS2", "2"), ("BLANK", "9")];
+        let full = ((0, 0, 4, 2), vec![1, 2, 9, 9, 9, 9, 9, 9]);
+        assert_eq!(tile(size, &end), full);
+        // Uploaded as before: integers without BLANK, which cannot be filled,
+        let as_before = ((1, 1, 2, 1), vec![1, 2]);
+        assert_eq!(tile(size, &draft), as_before);
+        // a tile that does not fit in the tile size,
+        assert_eq!(tile((2, 2, 1), &blank), as_before);
+        // a cubic tile, which is left to the HiPS3D code,
+        assert_eq!(tile((4, 2, 2), &blank), as_before);
+        // and a smaller tile without the draft keywords
+        let prototype = [("YTRIM", "1"), ("ZNAXIS2", "2"), ("BLANK", "9")];
+        assert_eq!(tile(size, &prototype), ((0, 0, 2, 1), vec![1, 2]));
+    }
+
+    #[test]
     fn trimmed_integers_require_a_blank_in_range() {
         let untrimmed = |bitpix, cards, pixels: &[u8]| {
             let bytes = image_bytes((1, 1), bitpix, cards, pixels);

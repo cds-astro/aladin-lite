@@ -247,6 +247,31 @@ impl FitsImage<'_> {
         Ok(full)
     }
 
+    /// A 2D tile of `size` pixels with the blank margins of a trimmed one put back. The image
+    /// is returned as it is if it is not a 2D tile trimmed with the draft HiPS 2.0 keywords
+    /// or if its margins cannot be filled (integers without `BLANK`).
+    pub fn untrimmed_tile(self, size: (u32, u32, u32)) -> Self {
+        let trimmed = || {
+            ["TRIM1", "TRIM2", "ONAXIS1", "ONAXIS2"]
+                .iter()
+                .any(|key| self.header.get(key).is_some())
+        };
+        if size.2 != 1 || (self.width, self.height) == (size.0, size.1) || !trimmed() {
+            return self;
+        }
+        match self.untrimmed((self.trim1, self.trim2), (size.0, size.1)) {
+            Ok(raw_bytes) => Self {
+                trim1: 0,
+                trim2: 0,
+                width: size.0,
+                height: size.1,
+                raw_bytes: Cow::Owned(raw_bytes),
+                ..self
+            },
+            Err(_) => self,
+        }
+    }
+
     fn blank_pixel(&self) -> Result<Vec<u8>, &'static str> {
         let (min, max) = match self.bitpix {
             Bitpix::F32 => return Ok(f32::NAN.to_be_bytes().to_vec()),

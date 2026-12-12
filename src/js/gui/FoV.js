@@ -48,9 +48,8 @@ export class FoV extends DOMElement {
             let zoomIn = new ActionButton({
                 classList: 'aladin-zoom-in',
                 size: 'small',
-                tooltip: {content: 'zoom in', position: {direction: 'left'}},
+                tooltip: {global: true, content: 'Zoom in', aladin},
                 icon: {
-                    monochrome: true,
                     size: 'small',
                     url: plusIconUrl,
                 },
@@ -61,9 +60,8 @@ export class FoV extends DOMElement {
             let zoomOut = new ActionButton({
                 size: 'small',
                 classList: 'aladin-zoom-out',
-                tooltip: {content: 'zoom out', position: {direction: 'left'}},
+                tooltip: {global: true, content: 'Zoom out', aladin},
                 icon: {
-                    monochrome: true,
                     size: 'small',
                     url: minusIconUrl,
                 },
@@ -71,18 +69,11 @@ export class FoV extends DOMElement {
                     aladin.decreaseZoom();
                 }
             });
-            zoomIn.el.classList.add('aladin-zoom-in');
-            zoomOut.el.classList.add('aladin-zoom-out');
 
-            let aladinZoomDiv = document.createElement("div")
-            aladinZoomDiv.classList.add('aladin-zoom')
-            aladinZoomDiv.appendChild(zoomIn.element());
-            aladinZoomDiv.appendChild(zoomOut.element());
+            let aladinZoom = Layout.vertical([[zoomIn], [zoomOut]]);
+            aladinZoom.addClass('aladin-zoom')
 
-            aladin.aladinDiv.appendChild(aladinZoomDiv);
-
-            //layout.push(zoomOut)
-            //layout.push(zoomIn)
+            aladin.aladinDiv.appendChild(aladinZoom.element());
         }
 
         if (options.showFov) {

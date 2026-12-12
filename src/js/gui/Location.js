@@ -126,7 +126,6 @@ export class Location extends DOMElement {
 
         let copyBtn = new ActionButton({
             icon: {
-                monochrome: true,
                 size: 'medium',
                 url: copyIconUrl,
             },

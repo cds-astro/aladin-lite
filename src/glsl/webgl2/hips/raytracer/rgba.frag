@@ -1,9 +1,9 @@
 #version 300 es
 precision highp float;
-precision highp sampler2DArray;
+precision highp sampler2D;
 precision highp int;
 
-uniform sampler2DArray tex;
+uniform sampler2D tex;
 
 in vec2 out_clip_pos;
 in vec3 frag_pos;
@@ -23,13 +23,11 @@ uniform Tile textures_tiles[12];
 #include ./utils.glsl;
 
 uniform float opacity;
-uniform vec4 no_tile_color;
 
 void main() {
     vec3 uv = xyz2uv(normalize(frag_pos));
     vec4 c = uvw2c_rgba(uv);
 
-    //c = mix(c, no_tile_color, tile.empty);
     out_frag_color = c;
     out_frag_color = vec4(c.rgb, opacity * c.a);
 }

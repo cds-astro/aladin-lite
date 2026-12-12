@@ -173,7 +173,6 @@ import { ActionButton } from "../Widgets/ActionButton.js";
 
         let hipsCatLoad = new ActionButton({
             icon: {
-                monochrome: true,
                 url: hipsIconUrl,
                 size: 'small',
             },
@@ -234,7 +233,6 @@ import { ActionButton } from "../Widgets/ActionButton.js";
             submit: {
                 disabled: true,
                 icon: {
-                    monochrome: true,
                     url: targetIconUrl,
                     size: 'small',
                     cssStyle: {

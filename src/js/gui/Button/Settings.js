@@ -60,7 +60,6 @@ import { ShareActionButton } from "./ShareView.js";
         super({
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: settingsIconUrl
             },
             classList: ['aladin-settings-control'],
@@ -317,7 +316,6 @@ import { ShareActionButton } from "./ShareView.js";
             {
                 label: {
                     icon: {
-                        monochrome: true,
                         tooltip: {content: 'Documentation about Aladin Lite', position: {direction: 'top'}},
                         url: helpIconBtn,
                         size: 'small',

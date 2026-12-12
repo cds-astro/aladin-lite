@@ -41,8 +41,7 @@ export class SimbadPointer extends ActionButton {
         let self;
         super({
             icon: {
-                url: targetIcon,
-                monochrome: true,
+                url: targetIcon
             },
             classList: ['aladin-simbadPointer-control'],
             size: 'medium',

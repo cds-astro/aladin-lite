@@ -8,7 +8,8 @@ in vec3 frag_uv;
 
 out vec4 out_frag_color;
 
-#include ../hips/color.glsl;
+#include ./data_box.glsl;
+#include color.glsl;
 
 uniform float opacity;
 
@@ -17,6 +18,7 @@ void main() {
     uv.y = 1.0 - uv.y;
 
     vec4 color = uvw2c_f32(uv);
+    color *= in_data_box(uv);
 
     out_frag_color = color;
     out_frag_color.a = out_frag_color.a * opacity;

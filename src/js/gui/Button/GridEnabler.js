@@ -51,7 +51,6 @@ export class GridEnabler extends ActionButton {
         super({
             icon: {
                 size: 'medium',
-                monochrome: true,
                 url: gridIcon
             },
             classList: ['aladin-grid-control'],

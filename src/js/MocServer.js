@@ -49,13 +49,7 @@ export class MocServer {
         // Check if we have already it in cache
         if (MocServer._allHiPSes) {
             let properties = MocServer._allHiPSes.filter((hips) => hips.ID.includes(ID));
-
-            if (properties.length > 0) {
-
-                console.log("properties found for ", ID, properties)
-                // HiPS have been found in the cache
-                return properties;
-            }
+            return properties;
         }
 
         if (MocServer._notAvailable) {

@@ -82,7 +82,6 @@ export let DefaultActionsForContextMenu = (function () {
                 label: {
                     icon: {
                         tooltip: {content: 'Download a PNG image file of the view', position: {direction: 'top'}},
-                        monochrome: true,
                         url: cameraIconUrl,
                         size: 'small',
                     },
@@ -116,7 +115,6 @@ export let DefaultActionsForContextMenu = (function () {
             {
                 label: {
                     icon: {
-                        monochrome: true,
                         url: uploadIconUrl,
                         cssStyle: {
                             cursor: 'help',
@@ -129,7 +127,7 @@ export let DefaultActionsForContextMenu = (function () {
                         label: 'Load image', action(o) {
                             let input = document.createElement('input');
                             input.type = 'file';
-                            input.accept = ['.fits', '.png', '.jpg'];
+                            input.accept = ['.fits', '.gz', '.png', '.jpg'];
                             input.onchange = _ => {
                                 let files = Array.from(input.files);
 
@@ -194,7 +192,6 @@ export let DefaultActionsForContextMenu = (function () {
             {
                 label: {
                     icon: {
-                        monochrome: true,
                         url: selectIconUrl,
                         size: 'small',
                     },
@@ -225,7 +222,6 @@ export let DefaultActionsForContextMenu = (function () {
                 label: {
                     icon: {
                         tooltip: {content: 'Use Sesame, our name resolver!', position: {direction: 'top'}},
-                        monochrome: true,
                         url: targetIconUrl,
                         size: 'small',
                     },

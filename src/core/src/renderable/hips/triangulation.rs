@@ -1,6 +1,11 @@
 use crate::math::vector::NormedVector2;
 use cgmath::Vector2;
 
+pub(super) enum DiscSampling {
+    Polar,
+    Limb,
+}
+
 pub struct Triangulation {
     pub vertices: Vec<Vector2<f64>>,
     pub idx: Vec<u16>,
@@ -8,10 +13,9 @@ pub struct Triangulation {
 
 use crate::math::projection::domain::sdf::{self, ProjDef, ProjDefType};
 impl Triangulation {
-    /// Indexed horizontal strips in the unit clip disc. Sampling y as sin(t)
-    /// places vertices on the rim at equal angles. Adjacent strips share their
-    /// entire common edge, and each pole is a single vertex.
-    pub(super) fn disc(column: impl Fn(f64) -> f64) -> Self {
+    /// Indexed horizontal strips in the unit clip disc. Adjacent strips
+    /// share their entire common edge, and each pole is a single vertex.
+    pub(super) fn disc(sampling: DiscSampling) -> Self {
         use std::f64::consts::PI;
 
         const ROWS: u16 = 112;
@@ -25,11 +29,24 @@ impl Triangulation {
 
         let mut vertices = Vec::with_capacity(usize::from(NORTH) + 1);
         let mut idx = Vec::with_capacity(6 * usize::from(COLS) * usize::from(ROWS - 1));
-        let columns: [f64; STRIDE as usize] =
-            std::array::from_fn(|i| column(2.0 * i as f64 / f64::from(COLS) - 1.0));
+        let columns: [f64; STRIDE as usize] = std::array::from_fn(|i| {
+            let x = 2.0 * i as f64 / f64::from(COLS) - 1.0;
+            match sampling {
+                DiscSampling::Polar => x,
+                // Cluster samples where the inverse has a square-root term.
+                DiscSampling::Limb => (x * PI * 0.5).sin(),
+            }
+        });
 
         for j in 1..ROWS {
-            let t = PI * (f64::from(j) / f64::from(ROWS) - 0.5);
+            // Half a step at each pole narrows the fans in AIT and MOL.
+            // Retain full steps for SIN and ZEA, which already pack vertices
+            // tightly at both ends of each strip.
+            let fraction = match sampling {
+                DiscSampling::Polar => (f64::from(j) - 0.5) / f64::from(ROWS - 1),
+                DiscSampling::Limb => f64::from(j) / f64::from(ROWS),
+            };
+            let t = PI * (fraction - 0.5);
             let (y, width) = t.sin_cos();
             for x in columns {
                 vertices.push(Vector2::new(width * x, y) * RADIUS);

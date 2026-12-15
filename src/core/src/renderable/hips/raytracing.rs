@@ -3,6 +3,7 @@ use crate::math::projection::Projection;
 use al_core::VecData;
 use al_core::{shader::ShaderBound, VertexArrayObject, WebGlContext};
 
+use super::triangulation::DiscSampling;
 pub use super::triangulation::Triangulation;
 
 pub trait RayTracingProjection {
@@ -11,11 +12,8 @@ pub trait RayTracingProjection {
 
 fn create_vertices_array(proj: &ProjectionType) -> (Vec<f32>, Vec<u16>) {
     let Triangulation { vertices, idx } = match proj {
-        ProjectionType::Ait(_) | ProjectionType::Mol(_) => Triangulation::disc(|x| x),
-        // Cluster samples towards the limb where the inverse has a square-root term.
-        ProjectionType::Sin(_) | ProjectionType::Zea(_) => {
-            Triangulation::disc(|x| (x * std::f64::consts::FRAC_PI_2).sin())
-        }
+        ProjectionType::Ait(_) | ProjectionType::Mol(_) => Triangulation::disc(DiscSampling::Polar),
+        ProjectionType::Sin(_) | ProjectionType::Zea(_) => Triangulation::disc(DiscSampling::Limb),
         _ => Triangulation::build(proj.get_area()),
     };
 
@@ -265,6 +263,21 @@ mod tests {
                 assert!(error < max_degrees, "{} degrees at {:?}", error, center);
             }
             assert!((area - PI).abs() < PI * 0.0002);
+
+            // Probe both tips between the pole and the first complete strip.
+            if matches!(proj, ProjectionType::Ait(_) | ProjectionType::Mol(_)) {
+                for y in [-0.9999, 0.9999] {
+                    let p = Vector2::new(0.01, y);
+                    assert!(
+                        indices.as_chunks::<3>().0.iter().any(|&[i, j, k]| {
+                            let [a, b, c] = [i, j, k].map(|n| vertex(n).0 - p);
+                            a.perp_dot(b) >= 0.0 && b.perp_dot(c) >= 0.0 && c.perp_dot(a) >= 0.0
+                        }),
+                        "missing {:?}",
+                        p
+                    );
+                }
+            }
         }
     }
 

@@ -44,6 +44,10 @@ impl ViewHpxCells {
         }
     }
 
+    pub fn intersects_hpx_cell(&self, cell: &HEALPixCell, frame: CooSystem) -> bool {
+        self.hpx_cells[frame as usize].intersects_hpx_cell(cell)
+    }
+
     pub(super) fn unregister_frame(
         &mut self,
         camera_depth: u8,
@@ -156,43 +160,11 @@ impl HpxCells {
         // Compute the new coverage for that frame
         self.cov =
             super::build_fov_coverage(camera_depth, fov, center, camera_frame, self.frame, proj);
+    }
 
-        // Clear the old cells
-        /*let r = self.idx_rng[camera_depth as usize]
-            .as_ref()
-            .unwrap_or(&(0..0));
-        let old_cells = &self.cells[r.clone()];
-
-        self.idx_rng = Default::default();
-
-        let mut new_cells = false;
-        // Compute the cells at the tile_depth
-        let cells = self
-            .cov
-            .flatten_to_fixed_depth_cells()
-            .enumerate()
-            .map(|(j, idx)| {
-                let c = HEALPixCell(camera_depth, idx);
-
-                if j >= old_cells.len() || old_cells[j] != c {
-                    new_cells = true;
-                }
-
-                c
-            })
-            .collect::<Vec<_>>();
-
-        if cells.len() != old_cells.len() {
-            new_cells = true;
-        }
-
-        self.cells = cells;
-        let num_cur = self.cells.len();
-        self.idx_rng[camera_depth as usize] = Some(0..num_cur);
-
-        if new_cells {
-            self.new_cells = true;
-        }*/
+    #[inline]
+    pub fn intersects_hpx_cell(&self, cell: &HEALPixCell) -> bool {
+        self.cov.intersects_cell(cell)
     }
 
     // Accessors

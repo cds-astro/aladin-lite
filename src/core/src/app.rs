@@ -327,20 +327,6 @@ impl App {
         self.tile_fetcher.clear();
         // Loop over the hipss
         for hips in self.layers.get_mut_hipses() {
-            /*if self.camera.get_tile_depth() == 0 {
-                match hips {
-                    HiPS::D2(h) => {
-                        let query = query::Allsky::new(h.get_config(), None);
-                        if self.downloader.borrow().is_queried(&query.id) {
-                            // do not ask for tiles if we download the allsky
-                            continue;
-                        }
-                    }
-                    // no Allsky generated for HiPS3D
-                    HiPS::D3(_) => (),
-                }
-            }*/
-
             hips.look_for_new_tiles(
                 &mut self.tile_fetcher,
                 &self.camera,
@@ -623,36 +609,24 @@ impl App {
             // 1. Surveys must be aware of the new available tiles
             //self.hipss.set_available_tiles(&available_tiles);
             // 2. Get the resolved tiles and push them to the image hipss
-            /*let is_there_new_available_tiles = self
-            .downloader
-            .get_resolved_tiles(/*&available_tiles, */&mut self.hipss);*/
-            //self.tile_fetcher.clear();
 
             if self.request_for_new_tiles
-                && Time::now() - self.last_time_request_for_new_tiles > DeltaTime::from(500.0)
+                && Time::now() - self.last_time_request_for_new_tiles > DeltaTime::from(200.0)
             {
                 self.look_for_new_tiles()?;
 
                 self.request_for_new_tiles = false;
                 self.last_time_request_for_new_tiles = Time::now();
+
+                self.tile_fetcher
+                    .fetch(self.downloader.clone(), &mut self.layers, &self.camera);
             }
-
-            // Tiles are fetched if:
-            //let fetch_tiles =
-            // * the user is not panning the view
-            // * or the user is but did not move for at least 100ms
-            //(Time::now() - self.camera.get_time_of_last_move() >= DeltaTime(100.0) || !self.dragging) &&
-            // * no inertia action is in progress
-            //self.inertia.is_none() &&
-            // * the user is not zooming
-            // !self.camera.has_zoomed();
-
-            //if fetch_tiles {
-            self.tile_fetcher.notify(self.downloader.clone(), None);
-            //}
         }
 
-        let rscs_received = self.downloader.borrow_mut().get_received_resources();
+        let rscs_received = self
+            .downloader
+            .borrow_mut()
+            .get_received_resources(&self.camera, &mut self.layers);
 
         let mut tile_copied = false;
 

@@ -53,7 +53,7 @@ use self::cube::HiPS3DBuffer;
 
 use super::config::HiPSConfig;
 use super::FitsParams;
-use std::collections::HashSet;
+//use std::collections::HashSet;
 
 // Recursively compute the number of subdivision needed for a cell
 // to not be too much skewed
@@ -454,8 +454,8 @@ impl HiPS3D {
                         }
                     });
 
-                let min_tile_depth = cfg.get_min_depth_tile();
-                let mut ancestors = HashSet::new();
+                //let min_tile_depth = cfg.get_min_depth_tile();
+                //let mut ancestors = HashSet::new();
 
                 for tile_cell in tiles_iter {
                     tile_fetcher.append(query::Tile::new_with_channel(
@@ -465,25 +465,21 @@ impl HiPS3D {
                         browser_features_support,
                     ));
 
-                    // check if we are starting aladin lite or not.
-                    // If so we want to retrieve only the tiles in the view and access them
-                    // directly i.e. without blending them with less precised tiles
-                    if tile_fetcher.get_num_tile_fetched() > 0
-                        && tile_cell.depth() >= min_tile_depth + 3
-                    {
+                    // Query the ancestors
+                    /*if tile_cell.depth() >= min_tile_depth + 3 {
                         let ancestor_tile_cell = tile_cell.ancestor(3);
                         ancestors.insert(ancestor_tile_cell);
-                    }
+                    }*/
                 }
 
-                for ancestor in ancestors {
+                /*for ancestor in ancestors {
                     tile_fetcher.append(query::Tile::new_with_channel(
                         &ancestor,
                         channel_idx as u32,
                         cfg,
                         browser_features_support,
                     ));
-                }
+                }*/
             }
             DataproductType::SpectralCube => {
                 // Determination of the f_order from the s_order

@@ -1,15 +1,14 @@
 use crate::downloader::query::CellDesc;
 use crate::downloader::{query, Downloader};
-use crate::time::{DeltaTime, Time};
+use crate::time::Time;
 use crate::Abort;
 
+use crate::renderable::Layers;
+use crate::CameraViewPort;
 use al_api::moc::MOCOptions;
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
-
-const MAX_NUM_TILE_FETCHING: usize = 8;
-const MAX_QUERY_QUEUE_LENGTH: usize = 100;
 
 use crate::renderable::hips::HiPS;
 
@@ -18,9 +17,7 @@ pub struct TileFetcherQueue {
     // A stack of queries to fetch
     queries: VecDeque<query::Tile>,
     base_tile_queries: Vec<query::Tile>,
-    tiles_fetched_time: Time,
-    num_tiles_fetched: usize,
-
+    last_time_tile_queued: Time,
     hips_local_files: HashMap<CreatorDid, HiPSLocalFiles>,
 }
 
@@ -81,14 +78,12 @@ impl TileFetcherQueue {
     pub fn new() -> Self {
         let queries = VecDeque::new();
         let base_tile_queries = Vec::new();
-        let tiles_fetched_time = Time::now();
-        let num_tiles_fetched = 0;
+        let last_time_tile_queued = Time::now();
 
         Self {
             queries,
             base_tile_queries,
-            tiles_fetched_time,
-            num_tiles_fetched,
+            last_time_tile_queued,
             hips_local_files: HashMap::new(),
         }
     }
@@ -106,38 +101,14 @@ impl TileFetcherQueue {
     }
 
     pub fn append(&mut self, query: query::Tile) {
-        // Check if the query has already been done
-        //if !self.query_set.contains(&query) {
-        // discard too old tile queries
-        // this may not be the best thing to do but
-        if self.queries.len() > MAX_QUERY_QUEUE_LENGTH {
-            self.queries.pop_front();
-        }
         self.queries.push_back(query.clone());
+
+        self.last_time_tile_queued = Time::now();
     }
 
     // fetch the base tile
     pub fn append_base_tile(&mut self, query: query::Tile) {
         self.base_tile_queries.push(query);
-    }
-
-    pub fn notify(&mut self, downloader: Rc<RefCell<Downloader>>, dt: Option<DeltaTime>) {
-        // notify all the x ms
-        let now = Time::now();
-
-        if let Some(dt) = dt {
-            if now - self.tiles_fetched_time >= dt {
-                self.tiles_fetched_time = now;
-                self.fetch(downloader);
-            }
-        } else {
-            self.tiles_fetched_time = now;
-            self.fetch(downloader);
-        }
-    }
-
-    pub fn get_num_tile_fetched(&self) -> usize {
-        self.num_tiles_fetched
     }
 
     fn check_in_file_list(&self, mut query: Tile) -> Result<Tile, JsValue> {
@@ -165,7 +136,19 @@ impl TileFetcherQueue {
         }
     }
 
-    fn fetch(&mut self, downloader: Rc<RefCell<Downloader>>) {
+    pub fn fetch(
+        &mut self,
+        downloader: Rc<RefCell<Downloader>>,
+        layers: &mut Layers,
+        camera: &CameraViewPort,
+    ) {
+        // Delay the fetching w.r.t to the time we look for new tiles
+        // this delay has to be less than 200 ms otherwise tile fetch will grow on the queue
+        // without being sent
+        //if Time::now() - self.last_time_tile_queued < DeltaTime::from_millis(100.0) {
+        //    return;
+        //}
+
         // Fetch the base tiles with higher priority
         while let Some(query) = self.base_tile_queries.pop() {
             if let Ok(query) = self.check_in_file_list(query) {
@@ -173,19 +156,32 @@ impl TileFetcherQueue {
             }
         }
 
-        let mut num_fetched_tile = 0;
-        while num_fetched_tile < MAX_NUM_TILE_FETCHING && !self.queries.is_empty() {
+        while !self.queries.is_empty() {
             let query = self.queries.pop_back().unwrap_abort();
 
-            if let Ok(query) = self.check_in_file_list(query) {
-                if downloader.borrow_mut().fetch(query) {
-                    // The fetch has succeded
-                    num_fetched_tile += 1;
+            // If tile queries are delayed, we can recheck if they are
+            // still in the viewport as they might be late -> cancelled
+            let cell = query.cell.get_hpx();
+
+            let cancel_rqwst = if let Some(hips) = layers.get_mut_hips_from_cdid(&query.hips_cdid) {
+                let cfg = hips.get_config();
+                let depth_tile = camera
+                    .get_tile_depth()
+                    .min(cfg.get_max_depth_tile())
+                    .max(cfg.get_min_depth_tile());
+                let frame = cfg.get_frame();
+
+                (depth_tile != cell.depth()) || !camera.intersects_hpx_cell(cell, frame)
+            } else {
+                true
+            };
+
+            if !cancel_rqwst {
+                if let Ok(query) = self.check_in_file_list(query) {
+                    let _ = downloader.borrow_mut().fetch(query);
                 }
             }
         }
-
-        self.num_tiles_fetched += num_fetched_tile;
     }
 
     pub fn launch_starting_hips_requests(
@@ -218,24 +214,8 @@ impl TileFetcherQueue {
                     100,
                 );
             }
-            // Do not ask for allsky for HiPS3D
+            // No Allsky for HiPS3D
             HiPS::D3(_) => (),
         }
-
-        // FIXME: this still might be important to keep but for HiPS2D only
-        /*if cfg.get_min_depth_tile() == 0 {
-            for tile_cell in crate::healpix::cell::ALLSKY_HPX_CELLS_D0 {
-                if let Ok(query) = self.check_in_file_list(hips.build_tile_query(tile_cell)) {
-                    let dl = downloader.clone();
-
-                    crate::utils::set_timeout(
-                        move || {
-                            dl.borrow_mut().fetch(query);
-                        },
-                        100,
-                    );
-                }
-            }
-        }*/
     }
 }

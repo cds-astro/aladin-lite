@@ -21,6 +21,12 @@ pub struct TileRequest {
     pub format: ImageFormatType,
 }
 
+impl TileRequest {
+    pub fn cancel(&self) {
+        self.request.cancel();
+    }
+}
+
 impl From<TileRequest> for RequestType {
     fn from(request: TileRequest) -> Self {
         RequestType::Tile(request)
@@ -64,34 +70,34 @@ impl From<query::Tile> for TileRequest {
         };
 
         let request = match pixel_format {
-            PixelType::RGB8U => Request::new(async move {
+            PixelType::RGB8U => Request::new_abortable(async move |signal| {
                 if create_bitmap_support {
                     // optimized download of tile for GPU (using Blob + Bitmap) without creating any DOM structure
                     let image_bitmap =
-                        query_bitmap_from_blob(&url_clone, mode, credentials).await?;
+                        query_bitmap_from_blob(&url_clone, mode, credentials, &signal).await?;
                     Ok(ImageType::ImageRgb8u {
                         image: Bitmap::new(image_bitmap),
                     })
                 } else {
                     // HTMLImageElement
-                    let image = query_html_image(&url_clone, credentials).await?;
+                    let image = query_html_image(&url_clone, credentials, &signal).await?;
                     // The image has been resolved
                     Ok(ImageType::HTMLImageRgb8u {
                         image: HTMLImage::new(image),
                     })
                 }
             }),
-            PixelType::RGBA8U => Request::new(async move {
+            PixelType::RGBA8U => Request::new_abortable(async move |signal| {
                 if create_bitmap_support {
                     // optimized download of tile for GPU (using Blob + Bitmap) without creating any DOM structure
                     let image_bitmap =
-                        query_bitmap_from_blob(&url_clone, mode, credentials).await?;
+                        query_bitmap_from_blob(&url_clone, mode, credentials, &signal).await?;
                     Ok(ImageType::ImageRgba8u {
                         image: Bitmap::new(image_bitmap),
                     })
                 } else {
                     // HTMLImageElement
-                    let image = query_html_image(&url_clone, credentials).await?;
+                    let image = query_html_image(&url_clone, credentials, &signal).await?;
                     // The image has been resolved
                     Ok(ImageType::HTMLImageRgba8u {
                         image: HTMLImage::new(image),
@@ -99,13 +105,14 @@ impl From<query::Tile> for TileRequest {
                 }
             }),
             PixelType::R32F | PixelType::R32I | PixelType::R16I | PixelType::R8U => {
-                Request::new(async move {
+                Request::new_abortable(async move |signal| {
                     let window = web_sys::window().unwrap_abort();
 
                     let mut opts = RequestInit::new();
                     opts.method("GET");
                     opts.mode(mode);
                     opts.credentials(credentials);
+                    opts.signal(Some(&signal));
 
                     let request =
                         web_sys::Request::new_with_str_and_init(&url_clone, &opts).unwrap_abort();
@@ -134,6 +141,8 @@ impl From<query::Tile> for TileRequest {
                 })
             }
         };
+
+        let request = request.expect("Abort controller not well initialized");
 
         Self {
             cell,

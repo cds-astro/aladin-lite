@@ -8,71 +8,110 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::time::Time;
 use std::cell::{Cell, RefCell};
+use std::future::Future;
 use std::rc::Rc;
+use wasm_bindgen::JsValue;
+use web_sys::{AbortController, AbortSignal};
+
 pub type Url = String;
 pub struct Request<R> {
     pub data: Rc<RefCell<Option<R>>>,
     pub time_request: Time,
-    // Flag telling if the tile has been copied so that
-    // the HtmlImageElement can be reused to download another tile
-    //ready: bool,
     resolved: Rc<Cell<ResolvedStatus>>,
+    // Only present when the request was built with `new_abortable`
+    abort_controller: Option<AbortController>,
 }
-
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ResolvedStatus {
     NotResolved,
     Failed,
     Found,
+    Cancelled,
 }
-use std::future::Future;
-use wasm_bindgen::JsValue;
+
 impl<R> Request<R>
 where
     R: 'static,
 {
+    /// Non-abortable request: `cancel()` will discard the result,
+    /// but the underlying network request keeps running.
     pub fn new<F>(f: F) -> Self
     where
         F: Future<Output = Result<R, JsValue>> + 'static,
     {
-        // By default, we say the tile is available to be reused
-        let resolved = Rc::new(Cell::new(ResolvedStatus::NotResolved));
-        let time_request = Time::now();
+        Self::spawn(f, None)
+    }
 
+    /// Abortable request: `make_fut` receives an `AbortSignal` that must be
+    /// passed to the fetch (via `RequestInit::set_signal`).
+    pub fn new_abortable<C, F>(make_fut: C) -> Result<Self, JsValue>
+    where
+        C: FnOnce(AbortSignal) -> F,
+        F: Future<Output = Result<R, JsValue>> + 'static,
+    {
+        let controller = AbortController::new()?;
+        let f = make_fut(controller.signal());
+        Ok(Self::spawn(f, Some(controller)))
+    }
+
+    fn spawn<F>(f: F, abort_controller: Option<AbortController>) -> Self
+    where
+        F: Future<Output = Result<R, JsValue>> + 'static,
+    {
+        let resolved = Rc::new(Cell::new(ResolvedStatus::NotResolved));
         let data = Rc::new(RefCell::new(None));
+        let time_request = Time::now();
 
         {
             let data_cloned = data.clone();
             let resolved_cloned = resolved.clone();
 
-            let fut = async move {
+            wasm_bindgen_futures::spawn_local(async move {
                 let resp = f.await;
-                if let Ok(resp) = resp {
-                    data_cloned.replace(Some(resp));
-                    resolved_cloned.set(ResolvedStatus::Found);
-                } else {
-                    resolved_cloned.set(ResolvedStatus::Failed);
+
+                // The request was cancelled while in flight: an aborted fetch
+                // rejects with an AbortError, so don't turn that into `Failed`
+                // and don't store any late result.
+                if resolved_cloned.get() == ResolvedStatus::Cancelled {
+                    return;
                 }
 
-                Ok(JsValue::from_bool(true))
-            };
-
-            let _ = wasm_bindgen_futures::future_to_promise(fut);
+                match resp {
+                    Ok(resp) => {
+                        data_cloned.replace(Some(resp));
+                        resolved_cloned.set(ResolvedStatus::Found);
+                    }
+                    Err(_) => resolved_cloned.set(ResolvedStatus::Failed),
+                }
+            });
         }
 
         Self {
             data,
             resolved,
             time_request,
+            abort_controller,
+        }
+    }
+
+    /// Cancel the request. Does nothing if it already resolved.
+    pub fn cancel(&self) {
+        if self.resolved.get() != ResolvedStatus::NotResolved {
+            return;
+        }
+
+        self.resolved.set(ResolvedStatus::Cancelled);
+
+        if let Some(controller) = &self.abort_controller {
+            controller.abort();
         }
     }
 
     pub fn is_resolved(&self) -> bool {
-        let resolved = self.resolve_status();
-        resolved == ResolvedStatus::Found || resolved == ResolvedStatus::Failed
+        self.resolve_status() != ResolvedStatus::NotResolved
     }
 
-    pub fn resolve_status(&self) -> ResolvedStatus {
+    fn resolve_status(&self) -> ResolvedStatus {
         self.resolved.get()
     }
 
@@ -109,28 +148,30 @@ impl RequestType {
     }
 }
 
-/*
-impl From<RequestType> for Option<Resource> {
-    fn from(request: RequestType) -> Self {
-        match request {
-            RequestType::Tile(request) => Option::<Tile>::from(request).map(Resource::Tile),
-            RequestType::Allsky(request) => Option::<Allsky>::from(request).map(Resource::Allsky),
-            RequestType::Moc(request) => Option::<FetchedMoc>::from(request).map(Resource::Moc),
-        }
-    }
-}*/
-
 use crate::Abort;
 use web_sys::RequestCredentials;
+
+use wasm_bindgen::closure::Closure;
+
+fn abort_error() -> JsValue {
+    let err = js_sys::Error::new("The request was aborted");
+    err.set_name("AbortError");
+    err.into()
+}
 
 async fn query_html_image(
     url: &str,
     credentials: RequestCredentials,
+    signal: &AbortSignal,
 ) -> Result<web_sys::HtmlImageElement, JsValue> {
+    // Already cancelled before we started: don't even create the request
+    if signal.aborted() {
+        return Err(abort_error());
+    }
+
     let image = web_sys::HtmlImageElement::new().unwrap_abort();
     let image_cloned = image.clone();
 
-    // Set the CORS and credentials options for the image
     let cors_value = match credentials {
         RequestCredentials::Include => Some("use-credentials"),
         RequestCredentials::Omit => Some("anonymous"),
@@ -138,18 +179,42 @@ async fn query_html_image(
         _ => None,
     };
 
-    let promise = js_sys::Promise::new(
-        &mut (Box::new(move |resolve, reject| {
-            // Ask for CORS permissions
+    // Kept alive until the promise settles, then unregistered
+    let mut on_abort: Option<Closure<dyn FnMut()>> = None;
+
+    let promise =
+        js_sys::Promise::new(&mut |resolve: js_sys::Function, reject: js_sys::Function| {
             image_cloned.set_cross_origin(cors_value);
             image_cloned.set_onload(Some(&resolve));
             image_cloned.set_onerror(Some(&reject));
+
+            let img = image_cloned.clone();
+            let closure = Closure::<dyn FnMut()>::new(move || {
+                // Detach handlers first so the error event caused by
+                // clearing src doesn't race with our AbortError
+                img.set_onload(None);
+                img.set_onerror(None);
+                // Changing src cancels the in-flight download
+                img.set_src("");
+                let _ = reject.call1(&JsValue::NULL, &abort_error());
+            });
+
+            let _ =
+                signal.add_event_listener_with_callback("abort", closure.as_ref().unchecked_ref());
+            on_abort = Some(closure);
+
             image_cloned.set_src(url);
-        }) as Box<dyn FnMut(js_sys::Function, js_sys::Function)>),
-    );
+        });
 
-    let _ = JsFuture::from(promise).await?;
+    let res = JsFuture::from(promise).await;
 
+    // Unregister the listener whatever happened, then free the closure
+    if let Some(closure) = on_abort {
+        let _ =
+            signal.remove_event_listener_with_callback("abort", closure.as_ref().unchecked_ref());
+    }
+
+    res?;
     Ok(image)
 }
 
@@ -161,6 +226,7 @@ async fn query_bitmap_from_blob(
     url: &str,
     mode: RequestMode,
     credentials: RequestCredentials,
+    signal: &AbortSignal,
 ) -> Result<web_sys::ImageBitmap, JsValue> {
     let window = web_sys::window().unwrap_abort();
 
@@ -168,6 +234,7 @@ async fn query_bitmap_from_blob(
     opts.method("GET");
     opts.mode(mode);
     opts.credentials(credentials);
+    opts.signal(Some(signal));
 
     let request = web_sys::Request::new_with_str_and_init(url, &opts).unwrap_abort();
     let resp_value = JsFuture::from(window.fetch_with_request(&request)).await?;

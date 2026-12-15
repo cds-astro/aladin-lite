@@ -1,6 +1,9 @@
 pub mod query;
 pub mod request;
 
+use crate::renderable::Layers;
+
+use crate::CameraViewPort;
 use std::collections::HashSet;
 
 use query::QueryId;
@@ -62,10 +65,18 @@ impl Downloader {
         }
     }
 
-    pub fn get_received_resources(&mut self) -> Vec<RequestType> {
+    pub fn get_received_resources(
+        &mut self,
+        camera: &CameraViewPort,
+        layers: &mut Layers,
+    ) -> Vec<RequestType> {
         let mut rscs = vec![];
-        let mut not_finished_requests = vec![];
 
+        while let Some(r) = self.cache.extract_new() {
+            rscs.push(r);
+        }
+
+        let mut not_finished_requests = vec![];
         let mut finished_query_list = vec![];
 
         while let Some(request) = self.requests.pop() {
@@ -74,6 +85,31 @@ impl Downloader {
                 rscs.push(request);
             // The request is not resolved, we keep it
             } else {
+                // Here we should cancel the tile requests that are not relevant anymore
+                if let RequestType::Tile(ref request) = request {
+                    let cell = request.cell.get_hpx();
+
+                    let cancel_rqwst =
+                        if let Some(hips) = layers.get_mut_hips_from_cdid(&request.hips_cdid) {
+                            let cfg = hips.get_config();
+                            let depth_tile = camera
+                                .get_tile_depth()
+                                .min(cfg.get_max_depth_tile())
+                                .max(cfg.get_min_depth_tile());
+                            let frame = cfg.get_frame();
+
+                            (depth_tile != cell.depth()) || !camera.intersects_hpx_cell(cell, frame)
+                        } else {
+                            true
+                        };
+
+                    if cancel_rqwst {
+                        request.cancel();
+                        finished_query_list.push(request.id.clone());
+                        continue;
+                    }
+                }
+
                 not_finished_requests.push(request);
             }
         }
@@ -82,10 +118,6 @@ impl Downloader {
 
         for query_id in finished_query_list.into_iter() {
             self.queried_list.remove(&query_id);
-        }
-
-        while let Some(r) = self.cache.extract_new() {
-            rscs.push(r);
         }
 
         rscs

@@ -40,7 +40,7 @@ use crate::time::Time;
 
 use super::config::HiPSConfig;
 use crate::math::lonlat::LonLat;
-use std::collections::HashSet;
+//use std::collections::HashSet;
 
 // Recursively compute the number of subdivision needed for a cell
 // to not be too much skewed
@@ -355,7 +355,7 @@ impl HiPS2D {
             .max(cfg.get_min_depth_tile());
 
         let survey_frame = cfg.get_frame();
-        let min_tile_depth = cfg.get_min_depth_tile();
+        //let min_tile_depth = cfg.get_min_depth_tile();
 
         let tile_queries_iter = camera
             .get_hpx_cells(depth_tile, survey_frame)
@@ -378,29 +378,25 @@ impl HiPS2D {
                 }
             });
 
-        let mut ancestors = HashSet::new();
+        //let mut ancestors = HashSet::new();
 
         for tile_query in tile_queries_iter {
             match tile_query.cell {
-                CellDesc::HiPS2D { cell, .. } => {
-                    let tile_cell = cell;
+                CellDesc::HiPS2D { .. } => {
+                    //let tile_cell = cell;
                     tile_fetcher.append(tile_query);
 
-                    // check if we are starting aladin lite or not.
-                    // If so we want to retrieve only the tiles in the view and access them
-                    // directly i.e. without blending them with less precised tiles
-                    if tile_fetcher.get_num_tile_fetched() > 0
-                        && tile_cell.depth() >= min_tile_depth + 3
-                    {
-                        let ancestor_tile_cell = tile_cell.ancestor(3);
+                    // Query the ancestors too
+                    /*if cell.depth() >= min_tile_depth + 3 {
+                        let ancestor_tile_cell = cell.ancestor(3);
                         ancestors.insert(ancestor_tile_cell);
-                    }
+                    }*/
                 }
                 _ => unreachable!(),
             }
         }
 
-        for ancestor in ancestors {
+        /*for ancestor in ancestors {
             if !self.update_priority_tile(&ancestor) {
                 tile_fetcher.append(query::Tile::new(
                     &ancestor,
@@ -408,7 +404,7 @@ impl HiPS2D {
                     browser_features_support,
                 ));
             }
-        }
+        }*/
     }
 
     pub fn contains_tile(&self, cell: &HEALPixCell) -> bool {

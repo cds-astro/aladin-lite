@@ -8,6 +8,55 @@ pub struct Triangulation {
 
 use crate::math::projection::domain::sdf::{self, ProjDef, ProjDefType};
 impl Triangulation {
+    /// Indexed horizontal strips in the unit clip disc. Sampling y as sin(t)
+    /// places vertices on the rim at equal angles. Adjacent strips share their
+    /// entire common edge, and each pole is a single vertex.
+    pub(super) fn disc(column: impl Fn(f64) -> f64) -> Self {
+        use std::f64::consts::PI;
+
+        const ROWS: u16 = 112;
+        const COLS: u16 = 64;
+        const STRIDE: u16 = COLS + 1;
+        const SOUTH: u16 = (ROWS - 1) * STRIDE;
+        const NORTH: u16 = SOUTH + 1;
+        // Leave room for rounding in the inverse domain check without moving
+        // the f32 rim. In particular, ZEA collapses the entire rim to a point.
+        const RADIUS: f64 = 1.0 - 1e-12;
+
+        let mut vertices = Vec::with_capacity(usize::from(NORTH) + 1);
+        let mut idx = Vec::with_capacity(6 * usize::from(COLS) * usize::from(ROWS - 1));
+        let columns: [f64; STRIDE as usize] =
+            std::array::from_fn(|i| column(2.0 * i as f64 / f64::from(COLS) - 1.0));
+
+        for j in 1..ROWS {
+            let t = PI * (f64::from(j) / f64::from(ROWS) - 0.5);
+            let (y, width) = t.sin_cos();
+            for x in columns {
+                vertices.push(Vector2::new(width * x, y) * RADIUS);
+            }
+        }
+        vertices.push(Vector2::new(0.0, -RADIUS));
+        vertices.push(Vector2::new(0.0, RADIUS));
+
+        for j in 1..ROWS - 1 {
+            for i in 0..COLS {
+                let lower = (j - 1) * STRIDE + i;
+                let upper = lower + STRIDE;
+                // Split along the shorter diagonal, symmetrically in all quadrants.
+                if (j < ROWS / 2) == (i < COLS / 2) {
+                    idx.extend_from_slice(&[lower, lower + 1, upper + 1, lower, upper + 1, upper]);
+                } else {
+                    idx.extend_from_slice(&[lower, lower + 1, upper, lower + 1, upper + 1, upper]);
+                }
+            }
+        }
+        for i in 0..COLS {
+            let last = SOUTH - STRIDE + i;
+            idx.extend_from_slice(&[SOUTH, i + 1, i, last, last + 1, NORTH]);
+        }
+        Self { vertices, idx }
+    }
+
     pub(super) fn build(proj_def: &ProjDefType) -> Triangulation {
         let (mut vertices, mut idx) = (Vec::new(), Vec::new());
 

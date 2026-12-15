@@ -10,7 +10,14 @@ pub trait RayTracingProjection {
 }
 
 fn create_vertices_array(proj: &ProjectionType) -> (Vec<f32>, Vec<u16>) {
-    let Triangulation { vertices, idx } = Triangulation::build(proj.get_area());
+    let Triangulation { vertices, idx } = match proj {
+        ProjectionType::Ait(_) | ProjectionType::Mol(_) => Triangulation::disc(|x| x),
+        // Cluster samples towards the limb where the inverse has a square-root term.
+        ProjectionType::Sin(_) | ProjectionType::Zea(_) => {
+            Triangulation::disc(|x| (x * std::f64::consts::FRAC_PI_2).sin())
+        }
+        _ => Triangulation::build(proj.get_area()),
+    };
 
     let vertices = vertices
         .into_iter()
@@ -18,11 +25,17 @@ fn create_vertices_array(proj: &ProjectionType) -> (Vec<f32>, Vec<u16>) {
             // Cast all the double into float
             // simple precision because this buffer
             // is sent to the GPU
-            // Boundary vertices can be just outside the inverse projection's
-            // domain. Keep the inward fallback for those vertices only.
             let pos_world_space = proj
                 .clip_to_world_space(&pos_clip_space)
-                .or_else(|| proj.clip_to_world_space(&(pos_clip_space * 0.99)))
+                .or_else(|| {
+                    // Mercator accepts [-π, π). The right edge is the same
+                    // meridian as the left edge, at exactly the same latitude.
+                    if matches!(proj, ProjectionType::Mer(_)) && pos_clip_space.x == 1.0 {
+                        proj.clip_to_world_space(&cgmath::Vector2::new(-1.0, pos_clip_space.y))
+                    } else {
+                        proj.clip_to_world_space(&(pos_clip_space * 0.99))
+                    }
+                })
                 .unwrap();
             [
                 pos_clip_space.x as f32,
@@ -205,6 +218,71 @@ mod tests {
                 );
             }
             checked += 1;
+        }
+        assert!(checked > 0);
+    }
+
+    #[test]
+    fn disc_mesh_covers_the_rim_without_folding_or_losing_the_poles() {
+        use cgmath::{InnerSpace, Vector3};
+        use std::f64::consts::PI;
+
+        // Test the uploaded f32 geometry, including the two polar fans. The
+        // SIN and ZEA inverses have a square-root singularity at the limb.
+        for (proj, max_degrees) in [
+            (
+                ProjectionType::Ait(mapproj::pseudocyl::ait::Ait::new()),
+                0.15,
+            ),
+            (
+                ProjectionType::Mol(mapproj::pseudocyl::mol::Mol::new()),
+                0.15,
+            ),
+            (ProjectionType::Sin(mapproj::zenithal::sin::Sin), 1.25),
+            (ProjectionType::Zea(mapproj::zenithal::zea::Zea), 2.5),
+        ] {
+            let (vertices, indices) = create_vertices_array(&proj);
+            let vertex = |i: u16| {
+                let v = &vertices[usize::from(i) * 5..];
+                (
+                    Vector2::new(f64::from(v[0]), f64::from(v[1])),
+                    Vector3::new(f64::from(v[2]), f64::from(v[3]), f64::from(v[4])),
+                )
+            };
+            let mut area = 0.0;
+            for &[i, j, k] in indices.as_chunks::<3>().0 {
+                let (a, u) = vertex(i);
+                let (b, v) = vertex(j);
+                let (c, w) = vertex(k);
+                let cross = (b - a).perp_dot(c - a);
+                assert!(cross > 0.0);
+                area += cross * 0.5;
+                // The sky ray has the opposite handedness to clip space.
+                assert!(u.dot(v.cross(w)) < 0.0, "fold at {:?}", a);
+                let center = (a + b + c) / 3.0;
+                let expected = proj.clip_to_world_space(&center).unwrap();
+                let error = expected.angle(u + v + w).0.to_degrees();
+                assert!(error < max_degrees, "{} degrees at {:?}", error, center);
+            }
+            assert!((area - PI).abs() < PI * 0.0002);
+        }
+    }
+
+    #[test]
+    fn mercator_mesh_joins_at_the_seam() {
+        use cgmath::InnerSpace;
+        let proj = ProjectionType::Mer(mapproj::cylindrical::mer::Mer);
+        let (vertices, _) = create_vertices_array(&proj);
+        let mut checked = 0;
+        for &[x, y, a, b, c] in vertices.as_chunks::<5>().0 {
+            if x == 1.0 {
+                let left = proj
+                    .clip_to_world_space(&Vector2::new(-1.0, f64::from(y)))
+                    .unwrap();
+                let right = cgmath::Vector3::new(f64::from(a), f64::from(b), f64::from(c));
+                assert!((left - right).magnitude() < 1e-6);
+                checked += 1;
+            }
         }
         assert!(checked > 0);
     }

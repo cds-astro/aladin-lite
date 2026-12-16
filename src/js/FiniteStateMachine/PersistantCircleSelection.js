@@ -64,7 +64,7 @@ export class PersistantCircleSelect extends FSM {
 
         const resizing = (e) => {
             const coo = Utils.relMouseCoords(e);
-            const lonlat = self.view.aladin.pix2world(coo.x, coo.y);
+            const lonlat = self.view.aladin.pix2world(coo.x, coo.y, "icrs");
 
             self._resize(lonlat);
             self.resizeCallback && self.resizeCallback(self.getSelection());

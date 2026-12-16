@@ -540,8 +540,8 @@ export class PersistantCircleSelect extends FSM {
     // ================================================================
 
     getSelection() {
-        const ra = this.shape.centerRaDec[0];
-        const dec = this.shape.centerRaDec[1];
+        const lon = this.shape.centerRaDec[0];
+        const lat = this.shape.centerRaDec[1];
         const r = this.shape.radiusDegrees;
         const x = this.shape.center.x;
         const y = this.shape.center.y;
@@ -549,8 +549,8 @@ export class PersistantCircleSelect extends FSM {
         return {
             x,
             y,
-            ra,
-            dec,
+            lon,
+            lat,
             r,
         };
     }

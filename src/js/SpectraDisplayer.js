@@ -325,7 +325,8 @@ export class SpectraDisplayer extends DOMElement {
 
                 let center;
                 if (!self.snapped) {
-                    center = {ra: circle.ra, dec: circle.dec};
+                    let [ra, dec] = self.view.wasm.viewToICRSCooSys(circle.lon, circle.lat);
+                    center = {ra, dec};
                 } else {
                     center = self.view.viewCenter;
                 }

@@ -3,16 +3,22 @@ use crate::math::angle::ToAngle;
 use crate::math::projection::ProjectionType;
 use crate::math::vector::dist2;
 use crate::HEALPixCell;
+use cgmath::Matrix3;
 
 const M: f64 = 220.0 * 220.0;
 
-fn is_too_large(cell: &HEALPixCell, camera: &CameraViewPort, projection: &ProjectionType) -> bool {
+fn is_too_large(
+    cell: &HEALPixCell,
+    camera: &CameraViewPort,
+    projection: &ProjectionType,
+    survey_to_view: &Matrix3<f64>,
+) -> bool {
     let vertices = cell
         .vertices()
         .iter()
         .filter_map(|(lon, lat)| {
             let vertex = crate::math::lonlat::radec_to_xyz(lon.to_angle(), lat.to_angle());
-            projection.icrs_celestial_to_screen_space(&vertex, camera)
+            projection.model_to_screen_space(&(survey_to_view * vertex), camera)
         })
         .collect::<Vec<_>>();
 
@@ -31,9 +37,19 @@ pub(crate) fn num_hpx_subdivision(
     camera: &CameraViewPort,
     projection: &ProjectionType,
 ) -> u8 {
+    let icrs_to_view = crate::CooSystem::ICRS.to(camera.get_coo_system());
+    num_hpx_subdivision_in_view(cell, camera, projection, icrs_to_view)
+}
+
+pub(crate) fn num_hpx_subdivision_in_view(
+    cell: &HEALPixCell,
+    camera: &CameraViewPort,
+    projection: &ProjectionType,
+    survey_to_view: &Matrix3<f64>,
+) -> u8 {
     let d0 = cell.depth();
 
-    let num_sub = num_hpx_subdivision_rec(cell, d0, camera, projection);
+    let num_sub = num_hpx_subdivision_rec(cell, d0, camera, projection, survey_to_view);
 
     // Ensure that the HEALPix cells wireframe is at least composed of order 3 cells
     let sub_cells_depth = d0 + num_sub;
@@ -50,18 +66,19 @@ fn num_hpx_subdivision_rec(
     d0: u8,
     camera: &CameraViewPort,
     projection: &ProjectionType,
+    survey_to_view: &Matrix3<f64>,
 ) -> u8 {
     if (cell.depth() - d0) < MAX_HPX_CELL_SUBDIVISION
         && cell.depth() < 29
-        && is_too_large(cell, camera, projection)
+        && is_too_large(cell, camera, projection, survey_to_view)
     {
         let sub_cells = cell.subdivide();
 
         1 + [
-            num_hpx_subdivision_rec(&sub_cells[0], d0, camera, projection),
-            num_hpx_subdivision_rec(&sub_cells[1], d0, camera, projection),
-            num_hpx_subdivision_rec(&sub_cells[2], d0, camera, projection),
-            num_hpx_subdivision_rec(&sub_cells[3], d0, camera, projection),
+            num_hpx_subdivision_rec(&sub_cells[0], d0, camera, projection, survey_to_view),
+            num_hpx_subdivision_rec(&sub_cells[1], d0, camera, projection, survey_to_view),
+            num_hpx_subdivision_rec(&sub_cells[2], d0, camera, projection, survey_to_view),
+            num_hpx_subdivision_rec(&sub_cells[3], d0, camera, projection, survey_to_view),
         ]
         .iter()
         .max()

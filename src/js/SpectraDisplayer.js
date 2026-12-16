@@ -988,7 +988,12 @@ export class SpectraDisplayer extends DOMElement {
         if (!showHover) return;
 
         // Draw the hovered frequency
-        const mouseFreq = this.data.freqs[Math.round(((this.lastMouse.x) / this.scaleX) )];
+        const sampleIndex = Math.round(this.lastMouse.x / this.scaleX);
+        // Wavelength and velocity display the samples in descending frequency order.
+        const frequencyIndex = this.isShowingFreqUnit()
+            ? sampleIndex
+            : this.data.freqs.length - 1 - sampleIndex;
+        const mouseFreq = this.data.freqs[frequencyIndex];
         this.ctxLabels.textAlign = "left"; // Horizontally centered
 
         drawLabel(
@@ -1002,7 +1007,7 @@ export class SpectraDisplayer extends DOMElement {
         )
 
         // Write the real value
-        let v = this.data.values[Math.round(this.lastMouse.x / this.scaleX)]
+        let v = this.data.values[sampleIndex]
 
         // Truncate it for displaying purpose to 10^(-5)
         const factor = 100000; // 10^5

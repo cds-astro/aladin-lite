@@ -7,10 +7,12 @@ use crate::math::quantity::QtyType;
 use crate::downloader::query;
 use crate::healpix::cell::HEALPix3DCell;
 use crate::math::angle::ToAngle;
+use crate::math::lonlat::LonLat;
 use crate::renderable::hips::HiPS;
 use crate::renderable::shape::Shape;
 use crate::tile_fetcher::TileFetcherQueue;
 use crate::LonLatT;
+use crate::{coosys, CooSystem};
 use js_sys::Object;
 use js_sys::Reflect;
 
@@ -33,7 +35,9 @@ pub(crate) struct SpectraDisplayer {
 
     /// The radius of the cone angle
     rad: Angle<f64>,
+    /// Circular aperture centre, always in ICRS, also when switching surveys.
     location: LonLatT<f64>,
+    survey_frame: CooSystem,
 
     pub tile_cells: Vec<HEALPix3DCell>,
     pub hpx_tile_order: u8,
@@ -80,6 +84,7 @@ impl SpectraDisplayer {
             shape,
             rad,
             location,
+            survey_frame: CooSystem::ICRS,
             tile_cells,
             hpx_tile_order: 0,
             q_tile_order: 0,
@@ -162,30 +167,40 @@ impl SpectraDisplayer {
 impl SpectraDisplayer {
     pub(crate) fn set_location(&mut self, location: &LonLatT<f64>) {
         self.location = *location;
-        self.shape = Shape::Circle {
-            c: self.location,
-            rad: self.rad,
-        };
-
-        //let s_order = self.cell.hpx.depth();
-        //let f_order = self.f_max_order - (self.s_max_order - s_order);
         self.recompute_tile_cells();
     }
 
     pub(crate) fn set_radius(&mut self, rad: Angle<f64>) {
         self.rad = rad;
-        self.shape = Shape::Circle {
-            c: self.location,
-            rad: self.rad,
-        };
-
-        //let s_order = self.cell.hpx.depth();
-        //let f_order = self.f_max_order - (self.s_max_order - s_order);
         self.recompute_tile_cells();
+    }
+
+    // Tile requests and pixel selection use the same HEALPix grid.
+    fn survey_shape(&self) -> Shape {
+        let c = match self.survey_frame {
+            CooSystem::ICRS => self.location,
+            frame => {
+                coosys::apply_coo_system(CooSystem::ICRS, frame, &self.location.vector()).lonlat()
+            }
+        };
+        Shape::Circle { c, rad: self.rad }
+    }
+
+    /// The line renderer expects ICRS coordinates in radians.
+    pub(crate) fn vertices_icrs(&self, cell: HEALPixCell) -> [[f64; 2]; 4] {
+        cell.vertices().map(|(lon, lat)| {
+            let p = LonLatT::new(lon.to_angle(), lat.to_angle());
+            let icrs = match self.survey_frame {
+                CooSystem::ICRS => p,
+                frame => coosys::apply_coo_system(frame, CooSystem::ICRS, &p.vector()).lonlat(),
+            };
+            [icrs.lon().to_radians(), icrs.lat().to_radians()]
+        })
     }
 
     /// This method recomputes the tile cells needed by the spectra displayer
     fn recompute_tile_cells(&mut self) {
+        self.shape = self.survey_shape();
         self.tile_cells = self
             .shape
             .to_flattened_hpx_cells(self.hpx_tile_order)
@@ -239,6 +254,7 @@ impl SpectraDisplayer {
         let cfg = hips.get_config();
 
         self.layer = Some(hips.get_layer().to_string());
+        self.survey_frame = cfg.get_frame();
 
         self.s_max_order = cfg.max_depth_tile;
 

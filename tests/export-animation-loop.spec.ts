@@ -1,35 +1,65 @@
 import { test, expect } from '@playwright/test';
 
-// Exports and canvas reads redraw the view, but must not start another
-// requestAnimationFrame loop each time
-test('exports do not start extra animation loops', async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+    // Serve a known colour at every tile depth of the local example.
+    const jpeg = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 512;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = 'red';
+        ctx.fillRect(0, 0, 512, 512);
+        return canvas.toDataURL('image/jpeg').split(',')[1];
+    });
+    await page.route('**/Npix*.jpg', route => route.fulfill({
+        contentType: 'image/jpeg', body: Buffer.from(jpeg, 'base64'),
+    }));
     await page.addInitScript(() => {
         const requestAnimationFrame = window.requestAnimationFrame;
         window.animationFrameRequests = 0;
         window.requestAnimationFrame = (callback) => {
-            window.animationFrameRequests++;
+            if (callback === window.aladin?.view.redrawClbk) window.animationFrameRequests++;
             return requestAnimationFrame.call(window, callback);
         };
     });
     await page.goto('http://localhost:5173/tests/export-animation-loop.html');
-    await page.waitForFunction(() => window.aladin !== undefined);
+    await page.waitForFunction(() => window.aladin?.getBaseImageLayer()?.added);
     await page.waitForLoadState('networkidle');
+    await page.waitForFunction(() => window.aladin.view.animFrameId === null);
+});
 
-    const requestsPerSecond = () => page.evaluate(async () => {
+test('idle exports and canvas reads capture the sky without restarting the loop', async ({ page }) => {
+    const { pixels, requests } = await page.evaluate(async () => {
         const start = window.animationFrameRequests;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        const pixels = [];
+        for (let i = 0; i < 2; i++) {
+            const img = new Image();
+            img.src = await window.aladin.getViewDataURL({ logo: false });
+            await img.decode();
+            // Sample away from the reticle, after the drawing buffer is discarded.
+            ctx.drawImage(img, 128, 128, 1, 1, 0, 0, 1, 1);
+            pixels.push([...ctx.getImageData(0, 0, 1, 1).data]);
+            pixels.push([...window.aladin.readCanvas({ x: 128, y: 128 }).data]);
+        }
+        return { pixels, requests: window.animationFrameRequests - start };
+    });
+    expect(requests).toBe(0);
+    // Allow a few levels for JPEG compression.
+    for (const [r, g, b, a] of pixels) {
+        expect(a).toBe(255);
+        expect(r).toBeGreaterThan(250);
+        expect(Math.max(g, b)).toBeLessThan(5);
+    }
+});
+
+test('a canvas read preserves the queued frame', async ({ page }) => {
+    const requests = await page.evaluate(() => {
+        const start = window.animationFrameRequests;
+        const { view } = window.aladin;
+        view.requestRedraw();
+        window.aladin.readCanvas();
+        view.requestRedraw();
         return window.animationFrameRequests - start;
     });
-
-    const before = await requestsPerSecond();
-    await page.evaluate(async () => {
-        for (let i = 0; i < 10; i++) {
-            await window.aladin.getViewDataURL();
-            window.aladin.readCanvas();
-        }
-    });
-    const after = await requestsPerSecond();
-
-    expect(before).toBeGreaterThan(0);
-    expect(after).toBeLessThan(1.5 * before);
+    expect(requests).toBe(1);
 });

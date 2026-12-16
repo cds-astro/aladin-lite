@@ -84,7 +84,7 @@ export let View = (function () {
         }
 
         const avm = buildAvmFromWcs(wcs, {
-            rotation: view.aladin.getRotation(),
+            rotation: view.getWCSRotation(),
         });
 
         if (!avm) {
@@ -1738,6 +1738,12 @@ export let View = (function () {
     View.prototype.reverseLongitude = function(longitudeReversed) {
         this.wasm.setLongitudeReversed(longitudeReversed);
     }
+
+    View.prototype.getWCSRotation = function() {
+        // CDELT1 already carries the reflection. Undo it in the screen angle.
+        const angle = this.wasm.getRotation();
+        return this.wasm.getLongitudeReversed() ? -angle : angle;
+    };
 
     View.prototype.refreshProgressiveCats = function () {
         if (!this.catalogs) {

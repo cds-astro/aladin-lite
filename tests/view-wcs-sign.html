@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<body style="margin:0">
+<div id="sky" style="width:512px;height:512px"></div>
+<script type="module">
+    import A from '../src/js/A.js';
+
+    await A.init;
+    const map = A.imageHiPS('anchor', {
+        url: location.origin + '/survey', name: 'Anchor',
+        requestMode: 'same-origin', imgFormat: 'png'
+    });
+    await map.query;
+    window.aladin = A.aladin('#sky', {
+        survey: map, hipsList: [], log: false,
+        target: '42 19', fov: 2, projection: location.search.slice(1)
+    });
+</script>
+</body>
+</html>

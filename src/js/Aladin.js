@@ -2692,7 +2692,8 @@ export let Aladin = (function () {
     }
 
     /**
-     * Return the current view WCS as a key-value dictionary
+     * Return the current view WCS as a key-value dictionary. The longitude scale follows
+     * the camera, including a reversed axis and views without a base image.
      * Can be useful in coordination with getViewDataURL
      *
      * @memberof Aladin
@@ -2714,7 +2715,7 @@ export let Aladin = (function () {
             return "Fish eye projection is not supported by WCS standards.";
 
         // reversed longitude case
-        if (this.getBaseImageLayer().longitudeReversed) {
+        if (this.wasm.getLongitudeReversed()) {
             cdelt1 = -cdelt1;
         }
 
@@ -2741,8 +2742,9 @@ export let Aladin = (function () {
         // just in case it would be equatorial
         let radesys;
 
-        if (this.getBaseImageLayer().isPlanetaryBody()) {
-            const body = this.getBaseImageLayer().hipsBody;
+        const layer = this.getBaseImageLayer();
+        if (layer && layer.isPlanetaryBody()) {
+            const body = layer.hipsBody;
             if (body in solarSystemObjects) {
                 cooType1 = `${solarSystemObjects[body]}LN-`;
                 cooType2 = `${solarSystemObjects[body]}LT-`;
@@ -2785,7 +2787,7 @@ export let Aladin = (function () {
         if (isProjZenithal) {
             // zenithal projections
             // express the 3rd euler angle for zenithal projection
-            let thirdEulerAngle = this.getViewCenter2NorthPoleAngle();
+            const thirdEulerAngle = this.view.getWCSRotation();
             WCS.LONPOLE = 180 - thirdEulerAngle
         } else {
             // cylindrical or pseudo-cylindrical projections

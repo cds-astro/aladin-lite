@@ -461,28 +461,23 @@ impl SpectraDisplayer {
                 }
 
                 // Determine the spectral values in the window
-                let mut freqs = vec![];
                 let dd = self.tile_size.ilog2() as u8;
                 let f_size = self.tile_depth as usize;
 
-                let spectra = self
+                let (freqs, spectra): (Vec<_>, Vec<_>) = self
                     .get_surrounding_cells_along_spectra_axis()
                     .flat_map(|mut cells_iter| {
                         let tile_cell = cells_iter.next().unwrap();
 
-                        match self.q {
-                            QtyType::Freq(_) => {
-                                let pixels = tile_cell
-                                    .pixels::<Freq>(self.tile_depth as usize)
-                                    .map(|f| f.0 as f32);
-                                freqs.extend(pixels);
-                            }
-                            QtyType::Time(_) => {
-                                let pixels = tile_cell
-                                    .pixels::<Time>(self.tile_depth as usize)
-                                    .map(|f| f.0 as f32);
-                                freqs.extend(pixels);
-                            }
+                        let coordinates: Vec<_> = match self.q {
+                            QtyType::Freq(_) => tile_cell
+                                .pixels::<Freq>(f_size)
+                                .map(|f| f.0 as f32)
+                                .collect(),
+                            QtyType::Time(_) => tile_cell
+                                .pixels::<Time>(f_size)
+                                .map(|t| t.0 as f32)
+                                .collect(),
                         };
 
                         // Now loop over the region
@@ -525,18 +520,12 @@ impl SpectraDisplayer {
                             *intensity /= num_pixels as f32;
                         }
 
-                        i
+                        coordinates.into_iter().zip(i)
                     })
                     .enumerate()
-                    .filter_map(|(i, value)| {
-                        if indices.contains(&(i as u64)) {
-                            Some(value)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .into_boxed_slice();
+                    .filter(|(index, _)| indices.contains(&(*index as u64)))
+                    .map(|(_, sample)| sample)
+                    .unzip();
 
                 Reflect::set(
                     &spectra_js_obj,

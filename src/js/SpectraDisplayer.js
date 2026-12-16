@@ -353,6 +353,7 @@ export class SpectraDisplayer extends DOMElement {
             divNode,
         )
 
+        this.needsRedraw = true;
         this.defineEventListeners()
 
         this.hips3DList = new Map();
@@ -694,7 +695,7 @@ export class SpectraDisplayer extends DOMElement {
     }
 
     draw() {
-        if (this.requestRedraw) {
+        if (this.needsRedraw) {
             this._redraw()
         }
 
@@ -708,7 +709,7 @@ export class SpectraDisplayer extends DOMElement {
 
         this.circleSelector.draw();
 
-        this.requestRedraw = false;
+        this.needsRedraw = false;
     }
 
     isInteracting() {
@@ -720,7 +721,7 @@ export class SpectraDisplayer extends DOMElement {
     }
 
     requestRedraw() {
-        this.requestRedraw = true;
+        this.needsRedraw = true;
     }
 
     setCursorCenter(center) {
@@ -782,7 +783,9 @@ export class SpectraDisplayer extends DOMElement {
 
         this.ctxCursor.clearRect(0, 0, w, this.height);
 
-        if (this.lastMouse) {
+        const showHover = this.lastMouse && this.lastMouse.x >= 0 && this.lastMouse.x <= w
+            && Math.round(this.lastMouse.x / this.scaleX) < this.data.freqs.length;
+        if (showHover) {
             this.ctxCursor.beginPath();
             this.ctxCursor.moveTo(this.lastMouse.x, this.height);
             let v = this.data.values[Math.round(this.lastMouse.x / this.scaleX)]
@@ -793,10 +796,10 @@ export class SpectraDisplayer extends DOMElement {
             this.ctxCursor.stroke()
         }
 
-        this._redrawLabels()
+        this._redrawLabels(showHover)
     }
 
-    _redrawLabels() {
+    _redrawLabels(showHover) {
         let self = this;
         let dv2String = (freq, precision) => {
             if (self.unit === SpectraDisplayer.UNIT.TIME) {
@@ -978,6 +981,10 @@ export class SpectraDisplayer extends DOMElement {
             '20px monospace',
             this.view.aladin.defaultColor
         )
+
+        // A resize can leave the pointer outside the new axis. Keep the
+        // fixed labels, but do not attempt to format an invalid date.
+        if (!showHover) return;
 
         // Draw the hovered frequency
         const mouseFreq = this.data.freqs[Math.round(((this.lastMouse.x) / this.scaleX) )];

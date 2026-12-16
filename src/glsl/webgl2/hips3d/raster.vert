@@ -6,12 +6,8 @@ layout (location = 1) in vec3 uv;
 
 out vec3 frag_uv;
 
-// current time in ms
-uniform mat3 inv_model;
 uniform vec2 ndc_to_clip;
 uniform float czf;
-
-#include ../projection/projection.glsl;
 
 void main() {
     vec2 p_ndc = p_clip / (ndc_to_clip * czf);

@@ -27,7 +27,7 @@ export async function openGalacticCube(page: Page) {
                 await A.init;
                 window.aladin = A.aladin('#field', {
                     target: '44.82421875 26.610097810733922', cooFrame: 'ICRS',
-                    fov: 0.6, survey: location.origin + '/cube',
+                    fov: 0.6, survey: [],
                     hipsList: [], log: false, samp: false, showReticle: false,
                 });
             </script>`,
@@ -61,6 +61,10 @@ em_max = ${299792458 / hz(1016832)}
     }));
     const response = page.waitForResponse(r => r.url().endsWith('/Npix151_254208.fits') && r.ok());
     await page.goto(url);
+    // Let the viewer finish its initial layout before attaching the cube.
+    await page.waitForFunction(() => window.aladin !== undefined);
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => { window.aladin.setBaseImageLayer(location.origin + '/cube'); });
     await page.waitForFunction(() => window.aladin?.getBaseImageLayer()?.added);
     await page.waitForLoadState('networkidle');
     await page.evaluate(hz => {

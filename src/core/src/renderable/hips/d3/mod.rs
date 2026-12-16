@@ -55,8 +55,6 @@ use super::FitsParams;
 
 use super::uv::{TileCorner, TileUVW};
 
-use cgmath::Matrix;
-
 use wasm_bindgen::JsValue;
 use web_sys::WebGl2RenderingContext;
 
@@ -640,13 +638,16 @@ impl HiPS3D {
 
         // Define a global level of subdivisions for all the healpix tile cells in the view
         // This should prevent seeing many holes
-        // We compute it from the first cell in the view but it might be an under/over estimate for the other cells in the view
-        //let num_sub = super::subdivide::num_hpx_subdivision(&self.hpx_cells_in_view[0], camera, proj);
+        // Survey vertices must be in the camera frame for both subdivision and projection.
+        let survey_frame = self.get_config().get_frame();
+        let survey_to_view = survey_frame.to(camera.get_coo_system());
 
         let num_sub = self
             .hpx_cells_in_view
             .iter()
-            .map(|cell| super::subdivide::num_hpx_subdivision(cell, camera, proj))
+            .map(|cell| {
+                super::subdivide::num_hpx_subdivision_in_view(cell, camera, proj, survey_to_view)
+            })
             .max()
             .unwrap()
             .min(3);
@@ -795,7 +796,8 @@ impl HiPS3D {
                         {
                             use crate::math::angle::ToAngle;
 
-                            let xyz = crate::LonLatT::new(lon.to_angle(), lat.to_angle()).vector();
+                            let xyz = survey_to_view
+                                * crate::math::lonlat::radec_to_xyz(lon.to_angle(), lat.to_angle());
                             if let Some(clip) = proj.model_to_clip_space(&xyz, camera) {
                                 clips.push([clip.x as f32, clip.y as f32]);
 
@@ -930,10 +932,6 @@ impl HiPS3D {
         proj: &ProjectionType,
     ) -> Result<(), JsValue> {
         let hips_cfg = self.buffer.config();
-        // Get the coo system transformation matrix
-        let selected_frame = camera.get_coo_system();
-        let hips_frame = hips_cfg.get_frame();
-        let c = selected_frame.to(hips_frame);
 
         let big_fov = camera.is_raytracing(proj);
         if big_fov {
@@ -948,8 +946,6 @@ impl HiPS3D {
         } = cfg;
 
         let colormap = colormaps.get(colormap.as_ref());
-
-        let v2w = (*camera.get_m2w()) * c.transpose();
 
         // The rasterizer has a buffer containing:
         // - The vertices of the HEALPix cells for the most refined survey
@@ -983,9 +979,7 @@ impl HiPS3D {
                     .attach_uniforms_with_params_from(colormap, colormaps)
                     .attach_uniforms_from(cfg)
                     .attach_uniforms_from(camera)
-                    .attach_uniform("inv_model", &v2w)
                     .attach_uniform("opacity", opacity)
-                    .attach_uniform("u_proj", proj)
                     .attach_uniforms_from(colormaps);
 
                 if let Some(fits_params) = self.fits_params.as_ref() {

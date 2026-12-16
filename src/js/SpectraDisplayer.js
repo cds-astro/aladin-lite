@@ -562,7 +562,6 @@ export class SpectraDisplayer extends DOMElement {
                 let nextFreqResolution = curFreqRes + curFreqRes * Math.sign(normalizedDelta) * 0.1;
 
                 if (nextFreqResolution <= this._lowestResolution()) {
-                    console.log(nextFreqResolution)
                     this.view.wasm.setFreqResolution(nextFreqResolution)
                     this.view.requestRedraw()
                 }

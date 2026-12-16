@@ -66,7 +66,6 @@ em_max = ${299792458 / hz(1016832)}
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => { window.aladin.setBaseImageLayer(location.origin + '/cube'); });
     await page.waitForFunction(() => window.aladin?.getBaseImageLayer()?.added);
-    await page.waitForLoadState('networkidle');
     await page.evaluate(hz => {
         const a = window.aladin;
         a.getBaseImageLayer().setFrequency({ value: hz, unit: 'Hz' });

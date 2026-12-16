@@ -1058,30 +1058,20 @@ impl App {
             return;
         }
 
-        let paths = self
-            .spectra_displayer
-            .get_hpx_region()
-            .into_iter()
-            .map(|cell| {
-                let vertices = cell.vertices().map(|(mut lon, lat)| {
-                    lon = if lon > std::f64::consts::PI {
-                        lon - 2.0 * std::f64::consts::PI
-                    } else {
-                        lon
-                    };
-                    [lon, lat]
-                });
+        let spectra = &self.spectra_displayer;
+        let paths = spectra.get_hpx_region().into_iter().map(|cell| {
+            let vertices = spectra.vertices_icrs(cell);
 
-                PathVertices {
-                    vertices: [
-                        vertices[0],
-                        vertices[1],
-                        vertices[2],
-                        vertices[3],
-                        vertices[0],
-                    ],
-                }
-            });
+            PathVertices {
+                vertices: [
+                    vertices[0],
+                    vertices[1],
+                    vertices[2],
+                    vertices[3],
+                    vertices[0],
+                ],
+            }
+        });
 
         self.line_renderer.add_stroke_paths(
             paths,

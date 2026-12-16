@@ -83,3 +83,28 @@ test('cropping a partial tile keeps each coordinate with its intensity', async (
     expect(data.labels).toBe(data.count);
     expect(data.frequency).toBe(Math.fround(hz(248)));
 });
+
+test('hover on a reversed axis still labels channel 248', async ({ page }) => {
+    for (const [unit, expected, suffix] of [
+        ['λ', c / hz(248) * 1000, 'mm'],
+        ['v', c * (1 - hz(248) / rest) / 1000, 'km/s'],
+    ] as const) {
+        await page.locator('.aladin-spectra-unit select,select.aladin-spectra-unit').first().selectOption(unit);
+        const label = await page.evaluate(() => {
+            const plot = window.aladin.view.spectraDisplayer;
+            plot.lastMouse = { x: plot.data.values.indexOf(11) * plot.scaleX, y: 0 };
+            const write = plot.ctxLabels.fillText;
+            let hover = '';
+            plot.ctxLabels.fillText = function(text, x, y) {
+                if (x === 0 && y === plot.height - 100) hover = text;
+                return write.apply(this, arguments);
+            };
+            plot._redraw();
+            plot.ctxLabels.fillText = write;
+            return hover;
+        });
+        const [value, units] = label.split(' ');
+        expect(units).toBe(suffix);
+        expect(Number(value) / expected).toBeCloseTo(1, 5);
+    }
+});

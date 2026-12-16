@@ -2672,14 +2672,24 @@ export let Aladin = (function () {
     Aladin.prototype.getViewWCS = function () {
         // get general view properties
         const center = this.wasm.getCenter();
-        const fov = this.getFov();
         const width = this.view.width;
         const height = this.view.height;
-
-        // get values common for all
-        let cdelt1 = -fov[0] / width;
-        const cdelt2 = fov[1] / height;
         const projName = this.getProjectionName();
+
+        let cdelt1, cdelt2;
+        if (projName === "TAN" || projName === "SIN") {
+            // CDELT measures distance in the projection plane. The camera uses
+            // square pixels and maps one clip unit to pi radians in TAN or one
+            // radian in SIN. Use the actual zoom even when the FoV is capped.
+            const radiansPerUnit = projName === "TAN" ? Math.PI : 1;
+            const unitsPerPixel = 2 * this.wasm.getZoomFactor() / width;
+            cdelt2 = unitsPerPixel * radiansPerUnit * 180 / Math.PI;
+            cdelt1 = -cdelt2;
+        } else {
+            const fov = this.getFov();
+            cdelt1 = -fov[0] / width;
+            cdelt2 = fov[1] / height;
+        }
 
         if (projName == "FEYE")
             return "Fish eye projection is not supported by WCS standards.";

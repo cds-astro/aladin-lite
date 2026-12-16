@@ -581,9 +581,10 @@ export let View = (function () {
     };
 
     View.prototype.getRawPixelsCanvas = function(width, height) {
-        // important: redraw must be called just before getting the pixels
-        // because the drawing buffer is not preserved (preserveDrawingBuffer = false) 
-        this.redrawFrame()
+        // The drawing buffer is not preserved. Force a draw even when idle,
+        // without scheduling another animation frame.
+        this.needRedraw = true;
+        this.redrawFrame();
 
         const canvas = this.wasm.canvas();
 
@@ -1510,6 +1511,7 @@ export let View = (function () {
      * redraw the whole view and request the next animation frame
      */
     View.prototype.redraw = function (now) {
+        this.animFrameId = null;
         this.redrawFrame(now);
 
         // request another frame
@@ -1522,15 +1524,13 @@ export let View = (function () {
      * redraw the whole view once
      */
     View.prototype.redrawFrame = function (now) {
-        // Elapsed time since last loop. Exports and readCanvas call redraw()
+        // Elapsed time since last loop. Exports and readCanvas call redrawFrame()
         // without a timestamp: no time step, and prevTime keeps the loop's last frame
         let elapsedTime = 0;
         if (now !== undefined) {
             elapsedTime = this.prevTime !== undefined ? now - this.prevTime : 0;
             this.prevTime = now;
         }
-
-        this.animFrameId = null; // clear at the start of each frame
 
         let zoom = null;
         if (Math.abs(this.zoomDelta) > 1e-3) {

@@ -103,19 +103,12 @@ export class CircleSelect extends FSM {
                 }
             };
 
-            // execute general callback
-            if (view.aladin.callbacksByEventName) {
-                var callback = view.aladin.callbacksByEventName['objectsSelected'] || view.aladin.callbacksByEventName['select'];
-
-                if (typeof callback === "function") {
-                    let objList = Selector.getObjects(s, view);
-                    view.selectObjects(objList);
-                    callback(objList);
-                }
+            // Without a user callback, select the objects (this fires 'objectsSelected')
+            if (typeof this.callback === 'function') {
+                this.callback(s, Selector.getObjects(s, view));
+            } else {
+                view.selectObjects(s);
             }
-
-            // execute selection callback only
-            (typeof this.callback === 'function') && this.callback(s, Selector.getObjects(s, view));
 
             this.dispatch("off");
         };

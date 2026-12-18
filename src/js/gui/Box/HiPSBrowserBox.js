@@ -476,8 +476,6 @@ export class HiPSBrowserBox extends Box {
 
         self.searchDropdown.update({value: name, title: name});
 
-        console.log("ADD hips", id, name)
-
         let hips = A.imageHiPS(id, {
             name,
             successCallback: (hips) => {

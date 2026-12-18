@@ -1797,7 +1797,7 @@ export let View = (function () {
     /**
      * Unselects all currently selected objects.
      */
-    View.prototype.unselectObjects = function() {
+    View.prototype.unselectObjects = function(fireEvent=true) {
         if (this.manualSelection) {
             return;
         }
@@ -1812,9 +1812,22 @@ export let View = (function () {
             });
 
             this.selection = null;
+
+            if (fireEvent) {
+                this._fireObjectsSelected([]);
+            }
         }
 
         this.requestRedraw();
+    }
+
+    /**
+     * Calls the 'objectsSelected' (or deprecated 'select') listener with the new selection.
+     */
+    View.prototype._fireObjectsSelected = function(selection) {
+        const callbacks = this.aladin.callbacksByEventName;
+        const callback = callbacks && (callbacks['objectsSelected'] || callbacks['select']);
+        (typeof callback === 'function') && callback(selection);
     }
 
     /**
@@ -1827,23 +1840,24 @@ export let View = (function () {
      * @param {boolean} [withModifierKey=false] - Whether to modify (versus replace) the existing selections.
      */
     View.prototype.selectObjects = function(selection, withModifierKey=false) {
-        if (this.manualSelection) {
-            return;
-        }
-
         if (Array.isArray(selection) && withModifierKey) {
             selection = this.computeModifiedSelection(selection)
         }
 
-        // unselect the previous selection
-        this.unselectObjects();
-
-        if (Array.isArray(selection)) {
-            this.selection = selection;
-        } else {
-            // select the new
-            this.selection = Selector.getObjects(selection, this);
+        if (!Array.isArray(selection)) {
+            selection = Selector.getObjects(selection, this);
         }
+
+        // In manual selection mode, nothing is selected, only the event is fired
+        if (this.manualSelection) {
+            this._fireObjectsSelected(selection);
+            return;
+        }
+
+        // unselect the previous selection
+        this.unselectObjects(false);
+
+        this.selection = selection;
 
         if (this.selection.length > 0) {
             this.selection.forEach((objListPerCatalog) => {
@@ -1910,6 +1924,8 @@ export let View = (function () {
 
                 this.aladin.measurementTable.addTab(tables);
         }
+
+        this._fireObjectsSelected(this.selection);
     }
 
     View.prototype._getLayerForObj = function(obj) {

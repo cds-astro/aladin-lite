@@ -882,13 +882,6 @@ export let Catalog = (function () {
             }
             this.view.selectObjects(all_selections);
         }
-
-        if (this.view && this.view.aladin.callbacksByEventName) {
-            var callback = this.view.aladin.callbacksByEventName['objectsSelected'] || this.view.aladin.callbacksByEventName['select'];
-            if (callback) {
-                callback([this_catalog_selections]);
-            }
-        }
     }
 
     /**

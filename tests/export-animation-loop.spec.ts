@@ -63,3 +63,30 @@ test('a canvas read preserves the queued frame', async ({ page }) => {
     });
     expect(requests).toBe(1);
 });
+
+test('a tile lookup deferred by the throttle keeps the viewer active until it runs', async ({ page }) => {
+    const pending = await page.evaluate(() => {
+        const { aladin } = window;
+        const { view } = aladin;
+        // An empty layer stack isolates scheduling from network transfers and tile uploads.
+        aladin.removeImageLayer(view.getFirstLayer());
+        const now = performance.now.bind(performance);
+        let time = now() + 250;
+        const saved = Object.getOwnPropertyDescriptor(performance, 'now');
+        Object.defineProperty(performance, 'now', { configurable: true, value: () => time });
+        try {
+            // Complete one lookup and then move again before the throttle allows another.
+            view.wasm.setFieldOfView(5);
+            const first = view.wasm.poll(0).has_pending;
+            view.wasm.setFieldOfView(10);
+            const deferred = view.wasm.poll(0).has_pending;
+            time += 250;
+            const finished = view.wasm.poll(0).has_pending;
+            return { first, deferred, finished };
+        } finally {
+            if (saved) Object.defineProperty(performance, 'now', saved);
+            else Reflect.deleteProperty(performance, 'now');
+        }
+    });
+    expect(pending).toEqual({ first: false, deferred: true, finished: false });
+});

@@ -91,6 +91,16 @@ export class PolySelect extends FSM {
                         e.preventDefault()
 
                         self.dispatch('finish');
+
+                        // The click on the finish button does not reach the view,
+                        // emit it at the button position (the first vertex)
+                        const onClickFunction = view.aladin.callbacksByEventName['click'];
+                        if (typeof onClickFunction === 'function') {
+                            const pos = view.aladin.pix2world(coo.x, coo.y, 'icrs');
+                            if (pos !== undefined) {
+                                onClickFunction({ra: pos[0], dec: pos[1], x: coo.x, y: coo.y, isDragging: false});
+                            }
+                        }
                     }
                 });
 

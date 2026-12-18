@@ -1999,7 +1999,8 @@ impl App {
             | self.camera.has_zoomed()
             | self.request_redraw;
 
-        let has_pending_tiles = self.has_pending_tiles();
+        // A tile lookup may be waiting for the throttle even when no requests are in flight.
+        let has_pending_tiles = self.request_for_new_tiles || self.has_pending_tiles();
 
         //self.tile_fetcher.notify(self.downloader.clone());
 

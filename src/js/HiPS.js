@@ -355,6 +355,10 @@ export let HiPS = (function () {
         this.skyFraction = options && options.skyFraction;
         // Image format Required
         this.imgFormat = options && options.imgFormat;
+        // 'jpg' is an alias of 'jpeg', the only name the core knows
+        if (this.imgFormat === 'jpg') {
+            this.imgFormat = 'jpeg';
+        }
         this.formats = (options && options.formats) || (this.imgFormat && [this.imgFormat]);
         this.defaultFitsMinCut = options && options.defaultFitsMinCut;
         this.defaultFitsMaxCut = options && options.defaultFitsMaxCut;
@@ -380,7 +384,7 @@ export let HiPS = (function () {
         this.stretch = this.stretch.toLowerCase();
         this.reversed = false;
         // Keep the image tile format because we want the cuts
-        this.imgFormat = (options && options.imgFormat) || 'png';
+        this.imgFormat = this.imgFormat || 'png';
 
         if (options && options.reversed === true) {
             this.reversed = true;

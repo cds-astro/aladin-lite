@@ -300,6 +300,7 @@ Utils.LRUCache.prototype = {
  * data: an object storing the params associated to the URL
  * contentType: specify the content type returned from the url (no verification is done, it is not mandatory to put it)
  * timeout: A maximum request time. If exceeded, the request is aborted and the next url will be fetched
+ * rejectHttpErrors: if true, an HTTP error response (e.g. 404) also makes the next url be fetched
  This method assumes the URL are CORS-compatible, no proxy will be used
 
  A promise is returned. When all the urls fail, a rejected Promise is returned so that it can be catched afterwards
@@ -311,6 +312,7 @@ Utils.fetchFromMirrorUrls = function (urls, options) {
     const contentType = options && options.contentType || undefined;
     const dataType = (options && options.dataType) || 'text';
     const desc = options && options.desc;
+    const rejectHttpErrors = options && options.rejectHttpErrors;
     
     let url = urls[0];
     if (data) {
@@ -333,6 +335,8 @@ Utils.fetchFromMirrorUrls = function (urls, options) {
         desc,
         // timeout
         timeout,
+        // HTTP error responses (e.g. 404) make the next url be fetched
+        rejectHttpErrors,
     }
 
     if (contentType) {
@@ -426,6 +430,10 @@ Utils.fetch = function(params) {
         .then((resp) => {
             // completed request before timeout fired
             clearTimeout(timeoutId)
+
+            if (params.rejectHttpErrors && !resp.ok) {
+                throw resp;
+            }
 
             if (params.dataType && params.dataType.includes('json')) {
                 return resp.json();

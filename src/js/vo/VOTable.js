@@ -37,29 +37,42 @@ export class VOTable {
     static textDecoder = new TextDecoder();
 
     constructor(url, successCallback, errorCallback, useProxy) {
-        Utils.fetch({
-            url,
-            desc: 'Downloading VOTable: ' + url,
-            useProxy,
-            success: data => {
-                try {
-                    let xml = VOTable.parser.parseFromString(data, "text/xml")
-                    xml.querySelectorAll("RESOURCE").forEach((rsc) => { successCallback(rsc) })
-                } catch(e) {
-                    if (errorCallback) {
-                        errorCallback('Catalogue failed to be parsed: ' + e);
-                    } else {
-                        throw e;
-                    }
-                }
-            },
-            error: e => {
+        const success = data => {
+            try {
+                let xml = VOTable.parser.parseFromString(data, "text/xml")
+                xml.querySelectorAll("RESOURCE").forEach((rsc) => { successCallback(rsc) })
+            } catch(e) {
                 if (errorCallback) {
-                    errorCallback(e);
+                    errorCallback('Catalogue failed to be parsed: ' + e);
                 } else {
                     throw e;
                 }
             }
+        };
+        const error = e => {
+            if (errorCallback) {
+                errorCallback(e);
+            } else {
+                throw e;
+            }
+        };
+
+        // A list of mirror urls: query the next one if the previous fails
+        if (Array.isArray(url)) {
+            Utils.fetchFromMirrorUrls(url, {
+                desc: 'Downloading VOTable: ' + url[0],
+                timeout: 30000,
+                rejectHttpErrors: true,
+            }).then(success, error);
+            return;
+        }
+
+        Utils.fetch({
+            url,
+            desc: 'Downloading VOTable: ' + url,
+            useProxy,
+            success,
+            error
         })
     };
 

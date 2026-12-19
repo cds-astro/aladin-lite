@@ -270,7 +270,7 @@ export class SpectraDisplayer extends DOMElement {
             },
             on(e) {
                 self.snapped = true;
-                self.circleSelector.setColor(aladin.defaultColor);
+                self.circleSelector.setColor(view.aladin.defaultColor);
                 self.setCursorCenter(self.view.viewCenter)
                 snapDistance = 40*40;
             },
@@ -284,7 +284,7 @@ export class SpectraDisplayer extends DOMElement {
         this.circleSelector = new PersistantCircleSelect({
             x: view.width * .5,
             y: view.height * .5,
-            color: aladin.defaultColor,
+            color: view.aladin.defaultColor,
             radius: 0.0,
             callback: () => {
                 self.enableInteraction();
@@ -308,7 +308,7 @@ export class SpectraDisplayer extends DOMElement {
                 const dy = self.view.xy.y - screenViewCenter.y;
 
                 if (!self.snapped && dx*dx + dy*dy <= snapDistance) {
-                    self.circleSelector.setColor(aladin.defaultColor);
+                    self.circleSelector.setColor(view.aladin.defaultColor);
 
                     self.snapped = true;
                     snapProberBtn.toggle()

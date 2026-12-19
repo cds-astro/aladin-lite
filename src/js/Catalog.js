@@ -167,56 +167,48 @@ export let Catalog = (function () {
         ctx.beginPath();
         ctx.strokeStyle = color;
         ctx.lineWidth = 2.0;
-        if (shapeName == "plus") {
-            ctx.moveTo(sourceSize / 2, 0);
-            ctx.lineTo(sourceSize / 2, sourceSize);
-            ctx.stroke();
-
-            ctx.moveTo(0, sourceSize / 2);
-            ctx.lineTo(sourceSize, sourceSize / 2);
-            ctx.stroke();
-        } else if (shapeName == "cross") {
-            ctx.moveTo(0, 0);
-            ctx.lineTo(sourceSize - 1, sourceSize - 1);
-            ctx.stroke();
-
-            ctx.moveTo(sourceSize - 1, 0);
-            ctx.lineTo(0, sourceSize - 1);
-            ctx.stroke();
-        } else if (shapeName == "rhomb") {
-            ctx.moveTo(sourceSize / 2, 0);
-            ctx.lineTo(0, sourceSize / 2);
-            ctx.lineTo(sourceSize / 2, sourceSize);
-            ctx.lineTo(sourceSize, sourceSize / 2);
-            ctx.lineTo(sourceSize / 2, 0);
-            ctx.stroke();
-        } else if (shapeName == "triangle") {
-            ctx.moveTo(sourceSize / 2, 0);
-            ctx.lineTo(0, sourceSize - 1);
-            ctx.lineTo(sourceSize - 1, sourceSize - 1);
-            ctx.lineTo(sourceSize / 2, 0);
-            ctx.stroke();
-        } else if (shapeName == "circle") {
-            ctx.arc(
-                sourceSize / 2,
-                sourceSize / 2,
-                sourceSize / 2 - 1,
-                0,
-                2 * Math.PI,
-                true
-            );
-            ctx.stroke();
-        } else {
-            // default shape: square
-            ctx.moveTo(1, 0);
-            ctx.lineTo(1, sourceSize - 1);
-            ctx.lineTo(sourceSize - 1, sourceSize - 1);
-            ctx.lineTo(sourceSize - 1, 1);
-            ctx.lineTo(1, 1);
-            ctx.stroke();
-        }
+        Catalog.shapePath(ctx, shapeName, 0, 0, sourceSize);
+        ctx.stroke();
 
         return c;
+    };
+
+    // Add the path of a shape inside the square of side `size` whose top left corner is (x, y)
+    // `path` can be a canvas context or a Path2D
+    Catalog.shapePath = function (path, shapeName, x, y, size) {
+        if (shapeName == "plus") {
+            path.moveTo(x + size / 2, y);
+            path.lineTo(x + size / 2, y + size);
+            path.moveTo(x, y + size / 2);
+            path.lineTo(x + size, y + size / 2);
+        } else if (shapeName == "cross") {
+            path.moveTo(x, y);
+            path.lineTo(x + size - 1, y + size - 1);
+            path.moveTo(x + size - 1, y);
+            path.lineTo(x, y + size - 1);
+        } else if (shapeName == "rhomb") {
+            path.moveTo(x + size / 2, y);
+            path.lineTo(x, y + size / 2);
+            path.lineTo(x + size / 2, y + size);
+            path.lineTo(x + size, y + size / 2);
+            path.lineTo(x + size / 2, y);
+        } else if (shapeName == "triangle") {
+            path.moveTo(x + size / 2, y);
+            path.lineTo(x, y + size - 1);
+            path.lineTo(x + size - 1, y + size - 1);
+            path.lineTo(x + size / 2, y);
+        } else if (shapeName == "circle") {
+            // start a new subpath where the arc begins
+            path.moveTo(x + size - 1, y + size / 2);
+            path.arc(x + size / 2, y + size / 2, size / 2 - 1, 0, 2 * Math.PI, true);
+        } else {
+            // default shape: square
+            path.moveTo(x + 1, y);
+            path.lineTo(x + 1, y + size - 1);
+            path.lineTo(x + size - 1, y + size - 1);
+            path.lineTo(x + size - 1, y + 1);
+            path.lineTo(x + 1, y + 1);
+        }
     };
 
     // find RA, Dec fields among the given fields
@@ -1016,6 +1008,19 @@ export let Catalog = (function () {
 
         let xy = this.view.wasm.worldToScreenVec(this.ra, this.dec);
 
+        // Sources drawn with the catalog shape, size and color are added to that path
+        // and stroked together: much faster than drawing them one by one
+        this.markersPath = (this.shapeFn || this.colorFn || this.sourceSizeFn) ? null : new Path2D();
+
+        let strokeMarkers = () => {
+            ctx.save();
+            ctx.globalAlpha = 1.0;
+            ctx.strokeStyle = this.color;
+            ctx.lineWidth = 2.0;
+            ctx.stroke(this.markersPath);
+            ctx.restore();
+        };
+
         let drawSource = (s, idx) => {
             s.x = xy[2 * idx];
             s.y = xy[2 * idx + 1];
@@ -1048,6 +1053,13 @@ export let Catalog = (function () {
 
             if (drawn) {
                 inside.push(s)
+
+                // Safari takes seconds to stroke a path of tens of thousands of markers,
+                // 200 is a good size for both Safari and Chrome
+                if (this.markersPath && inside.length % 200 === 0) {
+                    strokeMarkers();
+                    this.markersPath = new Path2D();
+                }
             }
 
             if (s.popup) {
@@ -1065,6 +1077,11 @@ export let Catalog = (function () {
                 }
             }
         });
+
+        if (this.markersPath) {
+            strokeMarkers();
+            this.markersPath = null;
+        }
 
         return inside;
     };
@@ -1135,6 +1152,9 @@ export let Catalog = (function () {
                     s.x - cacheHoverCanvas.width / 2,
                     s.y - cacheHoverCanvas.height / 2
                 );
+            } else if (this.markersPath && !s.shape && !s.size && !s.color) {
+                let size = this.sourceSize;
+                Catalog.shapePath(this.markersPath, this.shape, s.x - size / 2, s.y - size / 2, size);
             } else {
                 let shape = s.shape || this.shape || "square"
                 let size = s.size || this.sourceSize;

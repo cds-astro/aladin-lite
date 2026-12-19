@@ -3,6 +3,7 @@
 ## Unreleased
 
 * [feat] Access the VO registry for HiPSes when the MOCServer is down. HiPSes in the registry are also available from the HiPS browser tool.
+* [perf] Draw the catalog sources sharing the same shape, size and color together. Panning over large catalogs is faster and the markers are sharper on HiDPI screens
 
 ### What's Changed
 

@@ -34,6 +34,9 @@ import { Utils } from './Utils';
 export let URLBuilder = (function() {    
 
     let URLBuilder = {
+        // VizieR main server followed by its mirrors (https://cds.unistra.fr/#vizier)
+        VIZIER_MIRRORS: ['https://vizier.unistra.fr', 'https://vizier.cfa.harvard.edu', 'https://vizier.idia.ac.za'],
+
         buildSimbadCSURL: function(ra, dec, radiusDegrees, options) {
             let url = 'https://simbad.cds.unistra.fr/cone?RA=' + ra + '&DEC=' + dec + '&SR=' + radiusDegrees + '&RESPONSEFORMAT=votable';
 
@@ -101,7 +104,7 @@ export let URLBuilder = (function() {
                 maxNbSources = parseInt(options.limit);
             }
 
-            let url = 'https://vizier.unistra.fr/viz-bin/votable?-source=' + vizCatId + '&-c=' + encodeURIComponent(target)+ '&-out.max=' + maxNbSources + '&-c.rd=' + radiusDegrees;
+            let url = '/viz-bin/votable?-source=' + vizCatId + '&-c=' + encodeURIComponent(target)+ '&-out.max=' + maxNbSources + '&-c.rd=' + radiusDegrees;
 
             let colnames = options.colnames || [];
             // request the `s_region` column usually found in ObsCore tables
@@ -118,7 +121,8 @@ export let URLBuilder = (function() {
                 url = url + '&-out.add=' + col;
             }
 
-            return url;
+            // One url per mirror, queried in that order
+            return URLBuilder.VIZIER_MIRRORS.map((mirror) => mirror + url);
             //return 'https://vizier.unistra.fr/viz-bin/conesearch/' + vizCatId + '?ra=' + target.ra + '&dec=' + target.dec + '&sr=' + radiusDegrees;
         },
 

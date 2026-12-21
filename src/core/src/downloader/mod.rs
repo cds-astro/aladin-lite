@@ -5,7 +5,7 @@ use crate::renderable::Layers;
 
 use crate::spectra_displayer::SpectraDisplayer;
 use crate::CameraViewPort;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use query::QueryId;
 
@@ -15,7 +15,14 @@ pub struct Downloader {
     queried_list: HashSet<QueryId>,
 
     cache: Cache<QueryId, RequestType>,
+
+    // Number of times each tile request failed, e.g. when the server closes the
+    // connection, to retry them a few times without any user interaction
+    failed_tiles: HashMap<QueryId, u8>,
+    retry_failed_tiles: bool,
 }
+
+const MAX_TILE_RETRIES: u8 = 3;
 
 use crate::fifo_cache::Cache;
 
@@ -37,6 +44,8 @@ impl Downloader {
             requests,
             queried_list,
             cache,
+            failed_tiles: HashMap::new(),
+            retry_failed_tiles: false,
         }
     }
 
@@ -87,6 +96,14 @@ impl Downloader {
 
         while let Some(request) = self.requests.pop() {
             if request.is_resolved() {
+                if let RequestType::Tile(ref tile) = request {
+                    if tile.request.has_failed() {
+                        let n = self.failed_tiles.entry(tile.id.clone()).or_insert(0);
+                        *n += 1;
+                        self.retry_failed_tiles |= *n <= MAX_TILE_RETRIES;
+                    }
+                }
+
                 finished_query_list.push(request.id().clone());
                 rscs.push(request);
             // The request is not resolved, we keep it
@@ -133,6 +150,11 @@ impl Downloader {
         }
 
         rscs
+    }
+
+    // Returns true once if a tile request failed since the last call and can be retried
+    pub fn take_retry_failed_tiles(&mut self) -> bool {
+        std::mem::take(&mut self.retry_failed_tiles)
     }
 
     pub fn is_queried(&self, id: &QueryId) -> bool {

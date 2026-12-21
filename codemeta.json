@@ -26,8 +26,16 @@
         "Astronomy"
     ],
     "programmingLanguage": [
-        "Rust",
-        "Javascript"
+        {
+            "@type": "ComputerLanguage",
+            "name": "Rust",
+            "version": "2018"
+        },
+        {
+            "@type": "ComputerLanguage",
+            "name": "JavaScript",
+            "version": "ES2015"
+        }
     ],
     "relatedLink": [
         "https://aladin.cds.unistra.fr/"

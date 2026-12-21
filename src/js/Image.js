@@ -487,6 +487,8 @@ export let Image = (function () {
                 self.added = true;
 
                 // Set the automatic computed cuts
+                self.defaultFitsMinCut = imageParams.min_cut;
+                self.defaultFitsMaxCut = imageParams.max_cut;
                 let [minCut, maxCut] = self.getCuts();
 
                 minCut = minCut || imageParams.min_cut;

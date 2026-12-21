@@ -326,7 +326,11 @@ impl App {
 
             time_start_blending,
             request_redraw,
-            outside_projection_color: ColorRGB { r: 0.1, g: 0.1, b: 0.1 },
+            outside_projection_color: ColorRGB {
+                r: 0.1,
+                g: 0.1,
+                b: 0.1,
+            },
             // The grid renderable
             grid,
             // MOCs renderable

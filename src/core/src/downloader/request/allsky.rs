@@ -102,12 +102,14 @@ impl From<query::Allsky> for AllskyRequest {
                         handle_allsky_file::<RGBA8U>(allsky, allsky_tile_size, tile_size)?
                             .map(|image| {
                                 let ImageBuffer { data, size } = image;
-                                let data = data
-                                    .iter()
-                                    .enumerate()
-                                    .filter(|&(i, _)| i % 4 != 3)
-                                    .map(|(_, v)| *v)
-                                    .collect::<Vec<_>>();
+                                let mut rgb = vec![0; data.len() / 4 * 3];
+                                for (rgb, rgba) in rgb.chunks_exact_mut(3).zip(data.chunks_exact(4))
+                                {
+                                    rgb[0] = rgba[0];
+                                    rgb[1] = rgba[1];
+                                    rgb[2] = rgba[2];
+                                }
+                                let data = rgb;
 
                                 let image = ImageBuffer::new(
                                     data.into_boxed_slice(),

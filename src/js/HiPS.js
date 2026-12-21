@@ -1307,6 +1307,8 @@ export let HiPS = (function () {
                 tileSize: self.tileSize,
                 formats: self.formats,
                 bitpix: self.bitpix,
+                defaultFitsMinCut: self.defaultFitsMinCut,
+                defaultFitsMaxCut: self.defaultFitsMaxCut,
                 skyFraction: self.skyFraction,
                 minOrder: self.minOrder,
                 initialFov: self.initialFov,

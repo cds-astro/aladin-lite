@@ -116,6 +116,10 @@ where
         self.resolve_status() != ResolvedStatus::NotResolved
     }
 
+    pub fn has_failed(&self) -> bool {
+        self.resolve_status() == ResolvedStatus::Failed
+    }
+
     fn resolve_status(&self) -> ResolvedStatus {
         self.resolved.get()
     }

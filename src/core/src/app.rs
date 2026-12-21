@@ -1711,6 +1711,12 @@ impl App {
             &mut self.layers,
             &self.spectra_displayer,
         );
+
+        // Some tile requests failed: look again for the tiles of the view to retry them
+        if self.downloader.borrow_mut().take_retry_failed_tiles() {
+            self.request_for_new_tiles = true;
+        }
+
         let mut cubic_tiles_copied = false;
         const MAX_FRAME_TIME: DeltaTime = DeltaTime::from_millis(1000.0 / 40.0);
         let rendering_timer = Time::now();

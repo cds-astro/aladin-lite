@@ -9,19 +9,33 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::downloader::request::on_resolved::call_on_resolved_cb;
 use crate::time::Time;
+use std::any::Any;
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::future::Future;
 use std::rc::Rc;
 use wasm_bindgen::JsValue;
 use web_sys::{AbortController, AbortSignal};
 
 pub type Url = String;
+
+thread_local! {
+    // The requests in flight built with `new_shared`, by url. They are shared
+    // between all the Aladin Lite instances of the page.
+    static IN_FLIGHT: RefCell<HashMap<Url, Box<dyn Any>>> = RefCell::new(HashMap::new());
+}
+
 pub struct Request<R> {
     pub data: Rc<RefCell<Option<R>>>,
     pub time_request: Time,
     resolved: Rc<Cell<ResolvedStatus>>,
     // Only present when the request was built with `new_abortable`
     abort_controller: Option<AbortController>,
+    // Number of requests sharing this fetch that have not been cancelled
+    users: Rc<Cell<usize>>,
+    cancelled: Cell<bool>,
+    // Only present when the request was built with `new_shared`
+    url: Option<Url>,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum ResolvedStatus {
@@ -35,15 +49,6 @@ impl<R> Request<R>
 where
     R: 'static,
 {
-    /// Non-abortable request: `cancel()` will discard the result,
-    /// but the underlying network request keeps running.
-    pub fn new<F>(f: F) -> Self
-    where
-        F: Future<Output = Result<R, JsValue>> + 'static,
-    {
-        Self::spawn(f, None)
-    }
-
     /// Abortable request: `make_fut` receives an `AbortSignal` that must be
     /// passed to the fetch (via `RequestInit::set_signal`).
     pub fn new_abortable<C, F>(make_fut: C) -> Result<Self, JsValue>
@@ -53,10 +58,50 @@ where
     {
         let controller = AbortController::new()?;
         let f = make_fut(controller.signal());
-        Ok(Self::spawn(f, Some(controller)))
+        Ok(Self::spawn(f, Some(controller), None))
     }
 
-    fn spawn<F>(f: F, abort_controller: Option<AbortController>) -> Self
+    /// Abortable request shared between the requests of the same url
+    /// in flight: the url is fetched once, and the fetch is aborted only
+    /// when all the requests sharing it have been cancelled.
+    pub fn new_shared<C, F>(url: &str, make_fut: C) -> Result<Self, JsValue>
+    where
+        C: FnOnce(AbortSignal) -> F,
+        F: Future<Output = Result<R, JsValue>> + 'static,
+    {
+        let shared = IN_FLIGHT.with(|m| {
+            m.borrow()
+                .get(url)
+                .and_then(|r| r.downcast_ref::<Self>())
+                .map(|r| r.share())
+        });
+        if let Some(r) = shared {
+            r.users.set(r.users.get() + 1);
+            return Ok(r);
+        }
+
+        let controller = AbortController::new()?;
+        let f = make_fut(controller.signal());
+        let r = Self::spawn(f, Some(controller), Some(url.to_owned()));
+        IN_FLIGHT.with(|m| m.borrow_mut().insert(url.to_owned(), Box::new(r.share())));
+
+        Ok(r)
+    }
+
+    // Another handle on the same fetch
+    fn share(&self) -> Self {
+        Self {
+            data: self.data.clone(),
+            time_request: self.time_request,
+            resolved: self.resolved.clone(),
+            abort_controller: self.abort_controller.clone(),
+            users: self.users.clone(),
+            cancelled: Cell::new(false),
+            url: self.url.clone(),
+        }
+    }
+
+    fn spawn<F>(f: F, abort_controller: Option<AbortController>, url: Option<Url>) -> Self
     where
         F: Future<Output = Result<R, JsValue>> + 'static,
     {
@@ -67,6 +112,7 @@ where
         {
             let data_cloned = data.clone();
             let resolved_cloned = resolved.clone();
+            let url = url.clone();
 
             wasm_bindgen_futures::spawn_local(async move {
                 let resp = f.await;
@@ -76,6 +122,10 @@ where
                 // and don't store any late result.
                 if resolved_cloned.get() == ResolvedStatus::Cancelled {
                     return;
+                }
+
+                if let Some(url) = url {
+                    IN_FLIGHT.with(|m| m.borrow_mut().remove(&url));
                 }
 
                 match resp {
@@ -96,16 +146,30 @@ where
             resolved,
             time_request,
             abort_controller,
+            users: Rc::new(Cell::new(1)),
+            cancelled: Cell::new(false),
+            url,
         }
     }
 
     /// Cancel the request. Does nothing if it already resolved.
+    /// A shared fetch is cancelled when all its requests are cancelled.
     pub fn cancel(&self) {
-        if self.resolved.get() != ResolvedStatus::NotResolved {
+        if self.cancelled.get() || self.resolved.get() != ResolvedStatus::NotResolved {
+            return;
+        }
+
+        self.cancelled.set(true);
+        self.users.set(self.users.get() - 1);
+        if self.users.get() > 0 {
             return;
         }
 
         self.resolved.set(ResolvedStatus::Cancelled);
+
+        if let Some(url) = &self.url {
+            IN_FLIGHT.with(|m| m.borrow_mut().remove(url));
+        }
 
         if let Some(controller) = &self.abort_controller {
             controller.abort();
@@ -113,7 +177,7 @@ where
     }
 
     pub fn is_resolved(&self) -> bool {
-        self.resolve_status() != ResolvedStatus::NotResolved
+        self.cancelled.get() || self.resolve_status() != ResolvedStatus::NotResolved
     }
 
     fn resolve_status(&self) -> ResolvedStatus {

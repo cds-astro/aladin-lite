@@ -297,6 +297,8 @@ export let HiPS = (function () {
      */
     function HiPS(id, location, options) {
         this.added = false;
+        // Kept to create a copy of this HiPS for another Aladin Lite instance
+        this.args = [id, location, options];
         // Required ID, synonym of the CreatorDid of a HiPS
         this.id = id;
 

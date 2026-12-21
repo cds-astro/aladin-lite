@@ -320,3 +320,28 @@ HiPSProperties.getFasterMirrorUrl = function (metadata) {
             return urlChosen;
         })
 }
+
+// The properties are fetched once for all the Aladin Lite instances of the page.
+// The faster mirror is also chosen once so that all the instances query the same tile urls.
+const promises = new Map();
+const memoize = (key, f) => {
+    if (!promises.has(key)) {
+        const promise = f();
+        promises.set(key, promise);
+        // Do not keep a failure so that it can be retried
+        promise.catch(() => promises.delete(key));
+    }
+
+    return promises.get(key);
+};
+
+const fetchFromID = HiPSProperties.fetchFromID;
+HiPSProperties.fetchFromID = (ID) => memoize("id " + ID, () => fetchFromID(ID));
+
+const fetchFromUrl = HiPSProperties.fetchFromUrl;
+HiPSProperties.fetchFromUrl = (urlOrId, requestMode, requestCredentials) =>
+    memoize("url " + urlOrId + " " + requestMode + " " + requestCredentials, () => fetchFromUrl(urlOrId, requestMode, requestCredentials));
+
+const getFasterMirrorUrl = HiPSProperties.getFasterMirrorUrl;
+HiPSProperties.getFasterMirrorUrl = (metadata) =>
+    memoize("mirror " + metadata.hips_service_url, () => getFasterMirrorUrl(metadata));

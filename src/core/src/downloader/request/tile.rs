@@ -69,7 +69,7 @@ impl From<query::Tile> for TileRequest {
         };
 
         let request = match pixel_format {
-            PixelType::RGB8U => Request::new_abortable(async move |signal| {
+            PixelType::RGB8U => Request::new_shared(&url, async move |signal| {
                 if create_bitmap_support {
                     // optimized download of tile for GPU (using Blob + Bitmap) without creating any DOM structure
                     let blob = query_blob(&url_clone, mode, credentials, &signal).await?;
@@ -83,7 +83,7 @@ impl From<query::Tile> for TileRequest {
                     })
                 }
             }),
-            PixelType::RGBA8U => Request::new_abortable(async move |signal| {
+            PixelType::RGBA8U => Request::new_shared(&url, async move |signal| {
                 if create_bitmap_support {
                     // optimized download of tile for GPU (using Blob + Bitmap) without creating any DOM structure
                     let blob = query_blob(&url_clone, mode, credentials, &signal).await?;
@@ -99,7 +99,7 @@ impl From<query::Tile> for TileRequest {
                 }
             }),
             PixelType::R32F | PixelType::R32I | PixelType::R16I | PixelType::R8U => {
-                Request::new_abortable(async move |signal| {
+                Request::new_shared(&url, async move |signal| {
                     let window = web_sys::window().unwrap_abort();
 
                     let mut opts = RequestInit::new();

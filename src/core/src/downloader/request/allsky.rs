@@ -103,7 +103,11 @@ impl From<query::Allsky> for AllskyRequest {
                             .map(|image| {
                                 let ImageBuffer { data, size } = image;
                                 let mut rgb = vec![0; data.len() / 4 * 3];
-                                for (rgb, rgba) in rgb.chunks_exact_mut(3).zip(data.chunks_exact(4))
+                                for (rgb, rgba) in rgb
+                                    .as_chunks_mut::<3>()
+                                    .0
+                                    .iter_mut()
+                                    .zip(data.as_chunks::<4>().0)
                                 {
                                     rgb[0] = rgba[0];
                                     rgb[1] = rgba[1];

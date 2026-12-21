@@ -1481,17 +1481,17 @@ export let View = (function () {
     };
 
     var init = function (view) {
-        var stats = new Stats();
-        stats.domElement.style.top = '50px';
-
         var statsDiv = document.getElementById('aladin-statsDiv');
 
+        // The stats are only displayed in a page having a statsDiv
         if (statsDiv) {
+            var stats = new Stats();
+            stats.domElement.style.top = '50px';
             // Append stats.domElement to statsDiv
             statsDiv.appendChild(stats.domElement);
-        }
 
-        view.stats = stats;
+            view.stats = stats;
+        }
 
         createListeners(view);
 

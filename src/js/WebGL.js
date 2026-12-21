@@ -25,9 +25,10 @@ import kernel from '../img/kernel.png';
 
 export let WebGLCtx = (function() {
     // constructor
-    function WebGLCtx(ctx, div, contextAttributes) {
+    function WebGLCtx(ctx, div, canvas, contextAttributes) {
         this.webclient = new ctx.WebClient(
             div,
+            canvas,
             { 'kernel': kernel },
             contextAttributes
         );

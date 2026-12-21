@@ -2,7 +2,7 @@ use al_api::blend::BlendFunc;
 use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::JsValue;
-use web_sys::HtmlElement;
+use web_sys::HtmlCanvasElement;
 
 pub type WebGlRenderingCtx = web_sys::WebGl2RenderingContext;
 
@@ -19,21 +19,14 @@ pub struct WebGlExt {
 use crate::Abort;
 
 impl WebGlContext {
+    /// `canvas` is the canvas to render onto. Several Aladin Lite instances can share it,
+    /// and thus share the same WebGL context.
     /// `context_attributes` are the WebGL context attributes, e.g. `{antialias: false}`;
     /// `undefined` gives the browser defaults.
     pub fn new(
-        aladin_div: &HtmlElement,
+        canvas: &HtmlCanvasElement,
         context_attributes: &JsValue,
     ) -> Result<WebGlContext, JsValue> {
-        let canvas = aladin_div
-            // Inside it, retrieve the canvas
-            .get_elements_by_class_name("aladin-imageCanvas")
-            .get_with_index(0)
-            .unwrap_abort();
-        let canvas = canvas
-            .dyn_into::<web_sys::HtmlCanvasElement>()
-            .unwrap_abort();
-
         #[cfg(feature = "webgl2")]
         let gl = Rc::new(
             canvas

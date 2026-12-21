@@ -131,7 +131,13 @@ export let View = (function () {
         try {
             // Start our Rust application. You can find `WebClient` in `src/lib.rs`
             // The Rust part should also create a new WebGL2 or WebGL1 context depending on the WebGL2 brower support.
-            const webglCtx = new WebGLCtx(Aladin.wasmLibs.core, this.aladinDiv, {
+            // Browsers limit the number of WebGL contexts of a page (e.g. 16 in Chrome):
+            // all the instances render into the same canvas, i.e. the same WebGL context,
+            // and each draw is copied into the image canvas of its instance
+            if (!View.glCanvas) {
+                View.glCanvas = document.createElement('canvas');
+            }
+            const webglCtx = new WebGLCtx(Aladin.wasmLibs.core, this.aladinDiv, View.glCanvas, {
                 antialias: this.options.antialias,
             });
             this.aladin.wasm = webglCtx.webclient;
@@ -478,7 +484,7 @@ export let View = (function () {
         this.catalogCtx.canvas.style.height = this.height + "px";
         this.catalogCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
 
-        this.imageCtx = this.imageCanvas.getContext("webgl2");
+        this.imageCtx = this.imageCanvas.getContext("2d");
         this.imageCtx.canvas.style.width = this.width + "px";
         this.imageCtx.canvas.style.height = this.height + "px";
 
@@ -1595,6 +1601,15 @@ export let View = (function () {
         ////// 2. Draw catalogues////////
         if (needs_draw | this.needRedraw) {
             this.wasm.draw();
+
+            // Copy the drawing from the shared WebGL canvas
+            const glCanvas = View.glCanvas;
+            if (this.imageCanvas.width !== glCanvas.width || this.imageCanvas.height !== glCanvas.height) {
+                this.imageCanvas.width = glCanvas.width;
+                this.imageCanvas.height = glCanvas.height;
+            }
+            this.imageCtx.clearRect(0, 0, glCanvas.width, glCanvas.height);
+            this.imageCtx.drawImage(glCanvas, 0, 0);
             this.drawAllOverlays();
             this.needRedraw = false;
         }

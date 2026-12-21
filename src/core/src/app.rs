@@ -92,6 +92,8 @@ pub struct App {
 
     time_start_blending: Time,
     request_redraw: bool,
+    // Clear color, set back before each draw as the WebGL context can be shared
+    outside_projection_color: ColorRGB,
 
     // The grid renderable
     grid: ProjetedGrid,
@@ -324,6 +326,7 @@ impl App {
 
             time_start_blending,
             request_redraw,
+            outside_projection_color: ColorRGB { r: 0.1, g: 0.1, b: 0.1 },
             // The grid renderable
             grid,
             // MOCs renderable
@@ -475,7 +478,7 @@ impl App {
 
     pub(crate) fn set_outside_projection_color(&mut self, color: ColorRGB) {
         // The area outside the projection is not drawn, it keeps the clear color
-        self.gl.clear_color(color.r, color.g, color.b, 1.0);
+        self.outside_projection_color = color;
         self.request_redraw = true;
     }
 
@@ -748,6 +751,16 @@ impl App {
         let spectra_displayer = &self.spectra_displayer;
         //let fbo_view = &self._fbo_view;
         //let final_rendering_pass = &self._final_rendering_pass;
+
+        // Several Aladin Lite instances can share the WebGL context:
+        // set back the state of this one
+        camera.bind_viewport();
+        let c = &self.outside_projection_color;
+        gl.clear_color(c.r, c.g, c.b, 1.0);
+        gl.blend_func(
+            WebGl2RenderingContext::SRC_ALPHA,
+            WebGl2RenderingContext::ONE_MINUS_SRC_ALPHA,
+        );
 
         //fbo_view.draw_onto(
         //    move || {

@@ -165,12 +165,14 @@ impl WebClient {
     /// # Arguments
     ///
     /// * `aladin_div_name` - The name of the div where aladin is created
+    /// * `gl_canvas` - The canvas to render onto, it can be shared by several instances
     /// * `shaders` - The list of shader objects containing the GLSL code source
     /// * `resources` - Image resource files
     /// * `context_attributes` - WebGL context attributes, e.g. `{antialias: false}`
     #[wasm_bindgen(constructor)]
     pub fn new(
         aladin_div: &HtmlElement,
+        gl_canvas: &web_sys::HtmlCanvasElement,
         resources: JsValue,
         context_attributes: JsValue,
     ) -> Result<WebClient, JsValue> {
@@ -179,7 +181,7 @@ impl WebClient {
 
         //let shaders = serde_wasm_bindgen::from_value(shaders)?;
         let resources = serde_wasm_bindgen::from_value(resources)?;
-        let gl = WebGlContext::new(aladin_div, &context_attributes)?;
+        let gl = WebGlContext::new(gl_canvas, &context_attributes)?;
 
         let shaders = ShaderManager::new().unwrap_abort();
 

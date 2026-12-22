@@ -68,13 +68,13 @@ PropertyParser.maxOrder = function (properties) {
     return maxOrder;
 };
 
-/// Mandatory minOrder property
+/// minOrder property. If not given, 3 as HiPS may omit the orders 0 to 2 and
+/// give an Allsky file in Norder3 instead
 PropertyParser.minOrder = function (properties) {
     const minOrder =
-        (properties &&
-            properties.hips_order_min &&
-            +properties.hips_order_min) ||
-        0;
+        properties && properties.hips_order_min !== undefined
+            ? +properties.hips_order_min
+            : 3;
     return minOrder;
 };
 

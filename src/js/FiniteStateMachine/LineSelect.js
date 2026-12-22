@@ -23,6 +23,7 @@
 import { FSM } from "../FiniteStateMachine";
 import { View } from "../View";
 import { Utils } from "../Utils";
+import { Angle } from "../libs/astro/angle";
 /******************************************************************************
  * Aladin Lite project
  * 
@@ -37,6 +38,17 @@ import { Utils } from "../Utils";
 export class LineSelect extends FSM {
     // constructor
     constructor(options, view) {
+        // angular distance in degrees between two screen positions, undefined if one is out of the projection
+        let angularDist = (a, b) => {
+            const lonlatA = view.aladin.pix2world(a.x, a.y);
+            const lonlatB = view.aladin.pix2world(b.x, b.y);
+            if (!lonlatA || !lonlatB) {
+                return undefined;
+            }
+
+            return view.wasm.angularDist(lonlatA[0], lonlatA[1], lonlatB[0], lonlatB[1]);
+        };
+
         // Off initial state
         let off = () => {   
             view.aladin.showReticle(true)
@@ -64,6 +76,8 @@ export class LineSelect extends FSM {
             const coo = Utils.relMouseCoords(e);
 
             this.coos.push(coo);
+            // the line can be drawn before the first mousemove
+            this.moveCoo = coo;
         };
 
         let mouseup = (e) => {
@@ -95,8 +109,15 @@ export class LineSelect extends FSM {
             const endCoo = this.moveCoo;
 
             // Unproject the coordinates
-            let [lon1, lat1] = view.aladin.pix2world(endCoo.x, endCoo.y);
-            let [lon2, lat2] = view.aladin.pix2world(startCoo.x, startCoo.y);
+            const lonlat1 = view.aladin.pix2world(endCoo.x, endCoo.y);
+            const lonlat2 = view.aladin.pix2world(startCoo.x, startCoo.y);
+            // one of the points is out of the projection
+            if (!lonlat1 || !lonlat2) {
+                ctx.restore();
+                return;
+            }
+            let [lon1, lat1] = lonlat1;
+            let [lon2, lat2] = lonlat2;
 
             let vertices = view.wasm.projectGreatCircleArc(lon1, lat1, lon2, lat2)
 
@@ -106,6 +127,17 @@ export class LineSelect extends FSM {
             }
             
             ctx.stroke();
+
+            // write the angular distance next to the cursor
+            const dist = view.wasm.angularDist(lon1, lat1, lon2, lat2);
+            const label = new Angle(dist, 2).format();
+            ctx.font = 'bold 14px monospace';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'black';
+            ctx.fillStyle = colorValue;
+            ctx.strokeText(label, endCoo.x + 10, endCoo.y - 10);
+            ctx.fillText(label, endCoo.x + 10, endCoo.y - 10);
+
             ctx.restore();
         }
 
@@ -114,6 +146,7 @@ export class LineSelect extends FSM {
             let s = {
                 a: this.coos[0],
                 b: this.coos[1],
+                distance: angularDist(this.coos[0], this.coos[1]),
                 label: 'line',
             };
             (typeof this.callback === 'function') && this.callback(s);
@@ -133,7 +166,9 @@ export class LineSelect extends FSM {
                     start,
                 },
                 start: {
-                    mousedown
+                    mousedown,
+                    // allow to cancel before drawing the line
+                    off,
                 },
                 mousedown: {
                     mousemove,

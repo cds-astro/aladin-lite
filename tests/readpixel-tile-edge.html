@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<body>
+<div id="aladin-lite-div" style="width: 512px; height: 512px"></div>
+
+<script type="module">
+    import A from '../src/js/A.js';
+
+    await A.init;
+    const survey = A.HiPS(location.origin + '/edge', { imgFormat: 'fits', requestMode: 'same-origin' });
+    window.aladin = A.aladin('#aladin-lite-div', {
+        survey, hipsList: [], log: false, samp: false, target: '0 0', cooFrame: 'galactic', fov: 20
+    });
+</script>
+</body>
+</html>

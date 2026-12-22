@@ -57,7 +57,11 @@ export let FITSExplorerCtxMenu = (function () {
                     const checked = e.target.checked;
                     showCheckbox.update({checked});
 
-                    aladin.view.wasm.makeHDUVisible(fits.layer, j, checked);
+                    if (checked) {
+                        fits.showHDU(j);
+                    } else {
+                        fits.hideHDU(j);
+                    }
                 },
                 tooltip: {
                     content: 'Show/hide HDU',

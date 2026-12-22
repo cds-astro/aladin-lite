@@ -104,3 +104,37 @@ for (const [name, change] of Object.entries({
         await expectCurrentPicture(page);
     });
 }
+
+// A FITS file with two images of the same field, a dark and a bright one
+const twoImages = () => Buffer.concat([['SIMPLE  =                    T', 40], ["XTENSION= 'IMAGE   '", 90]].map(([first, value]) => {
+    const numbers = {
+        BITPIX: -32, NAXIS: 2, NAXIS1: 64, NAXIS2: 64, CRPIX1: 32.5, CRPIX2: 32.5, CRVAL1: 85.25, CRVAL2: -2.45, CDELT1: -0.01, CDELT2: 0.01,
+    };
+    const cards = [
+        first, ...Object.entries(numbers).map(([key, number]) => key.padEnd(8) + '= ' + String(number).padStart(20)),
+        "CTYPE1  = 'RA---TAN'", "CTYPE2  = 'DEC--TAN'", 'END',
+    ];
+    const hdu = Buffer.alloc(2880 * 7);
+    hdu.write(cards.map(card => card.padEnd(80)).join('').padEnd(2880), 'ascii');
+    for (let i = 0; i < 64 * 64; i++) hdu.writeFloatBE(value as number, 2880 + 4 * i);
+    return hdu;
+}));
+
+for (const [name, change] of Object.entries({
+    showHDU: image => image.showHDU(1),
+    hideHDU: image => image.hideHDU(0),
+})) {
+    test(name + ' redraws an idle view', async ({ page }) => {
+        await page.route('**/two-images.fits', route => route.fulfill({ contentType: 'application/fits', body: twoImages() }));
+        await open(page);
+        await page.evaluate(() => {
+            const { aladin } = window;
+            window.image = aladin.createImageFITS(location.origin + '/two-images.fits', { minCut: 1, maxCut: 100, colormap: 'grayscale' });
+            aladin.setOverlayImageLayer(window.image, 'images');
+        });
+        await page.waitForFunction(() => window.image.added);
+        await idlePicture(page);
+        await page.evaluate(change, await page.evaluateHandle(() => window.image));
+        await expectCurrentPicture(page);
+    });
+}

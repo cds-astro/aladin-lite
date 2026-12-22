@@ -627,6 +627,7 @@ export let Image = (function () {
                 }
 
                 this.view.wasm.makeHDUVisible(this.layer, HDUIdx, true);
+                this.view.requestRedraw();
             });
         }
 
@@ -644,6 +645,7 @@ export let Image = (function () {
                 }
 
                 this.view.wasm.makeHDUVisible(this.layer, HDUIdx, false);
+                this.view.requestRedraw();
             });
         }
 

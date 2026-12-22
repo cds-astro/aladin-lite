@@ -285,10 +285,11 @@ impl HiPS2DBuffer {
             // The size of the global texture containing the tiles
             let tile_size = tile_size as f32;
 
-            // Offset in the slice in pixels
+            // Offset in the slice in pixels. A point on the edge of the tile belongs to its last pixel.
+            let last = tile_size as i32 - 1;
             let mut pos_tex = Vector3::new(
-                (dy * (tile_size as f64)) as i32,
-                (dx * (tile_size as f64)) as i32,
+                ((dy * (tile_size as f64)) as i32).min(last),
+                ((dx * (tile_size as f64)) as i32).min(last),
                 tile_idx,
             );
 
@@ -298,7 +299,7 @@ impl HiPS2DBuffer {
                 }
                 _ => {
                     let uvy = 1.0 - (dx as f32);
-                    pos_tex.y = (uvy * tile_size) as i32;
+                    pos_tex.y = ((uvy * tile_size) as i32).min(last);
 
                     let f64_v = pixels
                         .read_pixel(pos_tex.x, pos_tex.y, pos_tex.z)?

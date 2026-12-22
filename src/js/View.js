@@ -271,7 +271,13 @@ export let View = (function () {
         const projName = (this.options && this.options.projection) || "SIN";
         this.setProjection(projName)
 
-        // Then set the zoom properly once the projection is defined
+        // Then set the zoom properly once the projection is defined. The camera starts with the size
+        // of the window and keeps its pixel scale when it is resized: give it the size of the view first.
+        // A view that starts in full screen gets the size of the window.
+        const { width, height } = this.aladinDiv.getBoundingClientRect();
+        if (this.options.fullScreen !== true && width >= 1 && height >= 1) {
+            this.wasm.resize(Math.floor(width), Math.floor(height));
+        }
         this.fov = this.options.fov || 180.0
 
         // Target position settings

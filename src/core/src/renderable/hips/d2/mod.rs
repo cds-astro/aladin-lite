@@ -348,6 +348,12 @@ impl HiPS2D {
     ) {
         // do not add tiles if the view is already at depth 0
         let cfg = self.get_config();
+        // The view is drawn at a depth lower than the HiPS min order: tiles at the min
+        // order would not be drawn, the view is drawn from the Allsky
+        if camera.get_tile_depth() < cfg.get_min_depth_tile() {
+            return;
+        }
+
         let depth_tile = camera
             .get_tile_depth()
             .min(cfg.get_max_depth_tile())

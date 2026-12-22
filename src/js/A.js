@@ -50,6 +50,10 @@ import { Sesame } from "./Sesame.js";
 
 // Wasm top level import
 import init, * as module from './../core/pkg';
+// The wasm is embedded gzip-compressed: smaller bundle than the base64 of the raw wasm.
+// fflate decompresses it, DecompressionStream being too recent (2023) for older browsers
+import wasmGzUrl from './../core/pkg/core_bg.wasm.gzip?url';
+import { gunzipSync } from 'fflate';
 
 // Import aladin css inside the project
 import aladinCSS from './../css/aladin.css?inline';
@@ -1067,7 +1071,8 @@ A.init = (async () => {
         .createElement('canvas')
         .getContext('webgl2');
 
-    await init();
+    const wasmGz = await fetch(wasmGzUrl).then((resp) => resp.arrayBuffer());
+    await init(gunzipSync(new Uint8Array(wasmGz)));
     // Check for webgl2 support
     if (isWebGL2Supported) {
         Aladin.wasmLibs.core = module;

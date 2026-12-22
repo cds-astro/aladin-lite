@@ -2024,7 +2024,11 @@ impl App {
         // useful for garanting a framerate
         //let rendering_timer = Time::now();
 
+        // The fade of the last tiles ends 200 ms after their arrival. A frame drawn before that
+        // still shows a part of their parents, so another one has to follow.
+        let is_fading = Time::now() - self.time_start_blending < BLENDING_ANIM_DURATION;
         self.draw_internal()?;
+        self.request_redraw = is_fading;
 
         // At end of each render:
         //let sync = gl.fence_sync(WebGl2RenderingContext::SYNC_GPU_COMMANDS_COMPLETE, 0);

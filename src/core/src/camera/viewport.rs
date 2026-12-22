@@ -467,12 +467,6 @@ impl CameraViewPort {
         // Limit later the aperture to aperture_start
         self.aperture = aperture.min(aperture_start);
 
-        if self.scissor_h < (self.height - 1.0).into() {
-            self.aperture_y = aperture_start;
-        } else {
-            self.aperture_y = self.aperture / (self.aspect as f64);
-        }
-
         // Project this vertex into the screen
         self.moved = true;
         self.zoomed = true;
@@ -491,6 +485,7 @@ impl CameraViewPort {
 
         // Recompute the scissor with the new aperture
         self.recompute_scissor();
+        self.recompute_aperture_y(aperture_start);
 
         // Compute the hpx cells
         self.view_hpx_cells.update(
@@ -567,12 +562,6 @@ impl CameraViewPort {
 
         self.aperture = aperture;
 
-        if self.scissor_h < (self.height - 1.0).into() {
-            self.aperture_y = aperture_start;
-        } else {
-            self.aperture_y = self.aperture / (self.aspect as f64);
-        }
-
         // Project this vertex into the screen
         self.moved = true;
         self.zoomed = true;
@@ -591,6 +580,7 @@ impl CameraViewPort {
 
         // recompute the scissor with the new aperture
         self.recompute_scissor();
+        self.recompute_aperture_y(aperture_start);
 
         // compute the hpx cells
         self.view_hpx_cells.update(
@@ -600,6 +590,15 @@ impl CameraViewPort {
             self.get_coo_system(),
             proj,
         );
+    }
+
+    // The vertical aperture depends on the scissor of the current zoom and screen size
+    fn recompute_aperture_y(&mut self, aperture_start: f64) {
+        self.aperture_y = if self.scissor_h < (self.height - 1.0).into() {
+            aperture_start
+        } else {
+            self.aperture / (self.aspect as f64)
+        };
     }
 
     fn compute_texture_depth(&mut self) {

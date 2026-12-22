@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGalacticCube } from './galactic-cube';
 
 // The picture of the view after 300 ms without a frame, without the controls at its border
 const idlePicture = async (page: Page) => {
@@ -138,3 +139,13 @@ for (const [name, change] of Object.entries({
         await expectCurrentPicture(page);
     });
 }
+
+test('setFrequency redraws an idle view of a HiPS cube', async ({ page }) => {
+    await openGalacticCube(page, [5, 15, 25, 35]);
+    await idlePicture(page);
+    await page.evaluate(() => {
+        const cube = window.aladin.getBaseImageLayer();
+        cube.setFrequency({ value: cube.getFrequency() * (1 + 56 * Math.LN10 / 2 ** 21), unit: 'Hz' });
+    });
+    await expectCurrentPicture(page);
+});

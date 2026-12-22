@@ -957,6 +957,7 @@ export let HiPS = (function () {
             let f = fmin + ((slice - 1 + 0.5) / (this.cubeDepth - 1)) * (fmax - fmin);
 
             this.view.wasm.setQty(this.layer, f);
+            this.view.requestRedraw();
         }
     }
 
@@ -997,6 +998,7 @@ export let HiPS = (function () {
             }
 
             this.view.wasm.setQty(this.layer, freq);
+            this.view.requestRedraw();
         }
     }
 
@@ -1022,6 +1024,7 @@ export let HiPS = (function () {
             us = time
         }
         this.view.wasm.setQty(this.layer, us);
+        this.view.requestRedraw();
     }
 
     /**

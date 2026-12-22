@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 // With a Galactic HEALPix grid, Astropy places the ICRS target in order-2
 // tile 151 (l=155.378059, b=-28.087690). The same numbers in ICRS give tile 3.
-export async function openGalacticCube(page: Page) {
+export async function openGalacticCube(page: Page, channels = [35, 35, 35, 35]) {
     const url = 'http://localhost:5173/tests/galactic-cube.html';
     const hz = (bin: number) => 10 ** (-18 + 56 * bin / 2 ** 21);
     const selected = hz(1016834.5);
@@ -17,7 +17,7 @@ export async function openGalacticCube(page: Page) {
     }).join('');
     const tile = Buffer.alloc(2880 * (1 + Math.ceil(64 * 64 * 4 * 4 / 2880)));
     tile.write((header + 'END').padEnd(2880), 'ascii');
-    for (let i = 0; i < 64 * 64 * 4; i++) tile.writeFloatBE(35, 2880 + 4 * i);
+    for (let i = 0; i < 64 * 64 * 4; i++) tile.writeFloatBE(channels[Math.floor(i / 4096)], 2880 + 4 * i);
 
     await page.route(url, route => route.fulfill({
         contentType: 'text/html',

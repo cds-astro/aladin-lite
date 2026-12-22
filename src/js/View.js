@@ -2212,6 +2212,7 @@ export let View = (function () {
             // Then we keep a track of the layer in the JS front
             .then((imageLayer) => {
                 this._addLayer(imageLayer);
+                this.requestRedraw();
 
                 // If the image layer has successfuly been added
                 this.empty = false;
@@ -2295,6 +2296,8 @@ export let View = (function () {
         this.overlayLayers[i] = this.overlayLayers[j];
         this.overlayLayers[j] = tmp;
 
+        this.requestRedraw();
+
         // Tell the layer hierarchy has changed
         ALEvent.LAYER_SWAPPED.dispatchedTo(
             this.aladinDiv,
@@ -2331,6 +2334,8 @@ export let View = (function () {
             // If the layer removed was selected then we select the last layer
             this.selectLayer(this.overlayLayers[this.overlayLayers.length - 1]);
         }
+
+        this.requestRedraw();
 
         ALEvent.LAYER_REMOVED.dispatchedTo(this.aladinDiv, { layer: imageLayer });
 

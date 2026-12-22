@@ -63,3 +63,44 @@ for (const [name, change] of Object.entries({
         await expectCurrentPicture(page);
     });
 }
+
+for (const [name, change] of Object.entries({
+    setImageSurvey: ({ aladin, survey }) => aladin.setImageSurvey(survey),
+    setOverlayImageLayer: ({ aladin, survey }) => aladin.setOverlayImageLayer(survey, 'foreground'),
+})) {
+    test(name + ' redraws an idle view for a HiPS without a MOC and an Allsky image', async ({ page }) => {
+        // The arrival of one of them would ask for a redraw, and so would the choice of a tile format.
+        await page.route(/\/(Moc\.fits|Allsky\.jpg)$/, route => route.fulfill({ status: 404 }));
+        await open(page);
+        await page.evaluate(() => {
+            const { aladin } = window;
+            // The same sky in other colors
+            window.survey = aladin.createImageSurvey('magma', 'magma', aladin.getBaseImageLayer().url, null, null, {
+                imgFormat: 'jpeg', colormap: 'magma',
+            });
+        });
+        await page.evaluate(change, await page.evaluateHandle(() => window));
+        await page.waitForFunction(() => window.survey.added);
+        await expectCurrentPicture(page);
+    });
+}
+
+for (const [name, change] of Object.entries({
+    removeImageLayer: aladin => aladin.removeImageLayer('foreground'),
+    swapLayers: aladin => aladin.view.swapLayers(aladin.getStackLayers()[0], 'foreground'),
+})) {
+    test(name + ' redraws an idle view', async ({ page }) => {
+        await open(page);
+        await page.evaluate(() => {
+            const { aladin } = window;
+            // The same sky in other colors
+            const foreground = aladin.createImageSurvey('foreground', 'foreground', aladin.getBaseImageLayer().url);
+            aladin.setOverlayImageLayer(foreground, 'foreground');
+            foreground.setColormap('magma');
+        });
+        await page.waitForFunction(() => window.aladin.getOverlayImageLayer('foreground')?.added);
+        await idlePicture(page);
+        await page.evaluate(change, await page.evaluateHandle(() => window.aladin));
+        await expectCurrentPicture(page);
+    });
+}

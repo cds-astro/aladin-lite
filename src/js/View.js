@@ -143,6 +143,7 @@ export let View = (function () {
                 let callback = e.detail.callback;
 
                 callback(self.wasm);
+                self.requestRedraw();
             });
         } catch (e) {
             // For browsers not supporting WebGL2:
@@ -439,6 +440,7 @@ export let View = (function () {
     View.prototype.setFoVRange = function(minFoV, maxFoV) {
         this.wasm.setFoVRange(minFoV, maxFoV)
         this.updateZoomState();
+        this.requestRedraw();
     }
 
     View.prototype.getFoVRange = function() {
@@ -1743,6 +1745,7 @@ export let View = (function () {
 
     View.prototype.reverseLongitude = function(longitudeReversed) {
         this.wasm.setLongitudeReversed(longitudeReversed);
+        this.requestRedraw();
     }
 
     View.prototype.getWCSRotation = function() {
@@ -2039,6 +2042,7 @@ export let View = (function () {
     View.prototype.setFoV = function(fov) {
         this.wasm.setFieldOfView(fov)
         this.updateZoomState();
+        this.requestRedraw();
     }
 
     View.prototype.increaseZoom = function () {

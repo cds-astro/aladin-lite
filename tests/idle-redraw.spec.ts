@@ -41,3 +41,25 @@ test('the last frame of a tile fade shows the new tiles only', async ({ page }) 
     await open(page);
     await expectCurrentPicture(page);
 });
+
+for (const [name, change] of Object.entries({
+    setFoV: aladin => aladin.setFoV(1),
+    setFoVRange: aladin => aladin.setFoVRange(0.1, 1),
+    reverseLongitude: aladin => aladin.reverseLongitude(true),
+    setBackgroundColor: aladin => aladin.setBackgroundColor('red'),
+    setOutsideProjectionColor: aladin => aladin.setOutsideProjectionColor('red'),
+})) {
+    test(name + ' redraws an idle view', async ({ page }) => {
+        await open(page);
+        if (/Color/.test(name)) {
+            // The background and the outside of the projection are visible around a small part of the sky.
+            await page.evaluate(() => {
+                window.aladin.setFoV(180);
+                window.aladin.getBaseImageLayer().setOpacity(0.5);
+            });
+            await idlePicture(page);
+        }
+        await page.evaluate(change, await page.evaluateHandle(() => window.aladin));
+        await expectCurrentPicture(page);
+    });
+}

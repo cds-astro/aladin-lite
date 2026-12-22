@@ -55,6 +55,10 @@ export class ContextMenu extends DOMElement {
 
         this.aladin = aladin;
 
+        // On Windows, the contextmenu event comes after the mouseup that opened this menu,
+        // and targets it: prevent the browser menu from showing over it
+        el.addEventListener('contextmenu', (e) => e.preventDefault());
+
         this.cssStyleDefault = el.style;
 
         if (!options || options.hideOnResize === undefined || options.hideOnResize === true) {

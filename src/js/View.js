@@ -159,7 +159,13 @@ export let View = (function () {
         // prevents the div from flickering in white !
         // Let's keep that like that (with a very small debounced time of 2ms).
         this.debounceResize = Utils.debounce(() => {
+            // A view created without a size (display: none) keeps its field of view when it gets one
+            const fov = self.fov;
             self.wasm.resize(self.width, self.height);
+            if (!self.hasSize) {
+                self.wasm.setFieldOfView(fov);
+                self.hasSize = self.width > 1 && self.height > 1;
+            }
             self.updateZoomState()
 
             self.requestRedraw();
@@ -275,8 +281,9 @@ export let View = (function () {
         // of the window and keeps its pixel scale when it is resized: give it the size of the view first.
         // A view that starts in full screen gets the size of the window.
         const { width, height } = this.aladinDiv.getBoundingClientRect();
-        if (this.options.fullScreen !== true && width >= 1 && height >= 1) {
-            this.wasm.resize(Math.floor(width), Math.floor(height));
+        this.hasSize = width >= 1 && height >= 1;
+        if (this.options.fullScreen !== true) {
+            this.wasm.resize(Math.max(Math.floor(width), 1), Math.max(Math.floor(height), 1));
         }
         this.fov = this.options.fov || 180.0
 
@@ -465,6 +472,18 @@ export let View = (function () {
     // called at startup and when window is resized
     // The WebGL backend is resized
     View.prototype.fixLayoutDimensions = function () {
+        // A view that is hidden (display: none) or collapsed has a width or a height of 0. Keep the last size
+        // until the view is shown again, so that its field of view stays valid, and only shrink the canvases,
+        // so that they do not cover the content around a collapsed view.
+        const rect = this.aladinDiv.getBoundingClientRect();
+        if (this.width && (rect.width < 1 || rect.height < 1)) {
+            for (const canvas of [this.imageCanvas, this.catalogCanvas]) {
+                canvas.style.width = rect.width + "px";
+                canvas.style.height = rect.height + "px";
+            }
+            return;
+        }
+
         // make de line height at 0. This prevents the resize observer to infinitely
         // trigger over and over.
         this.aladinDiv.style.setProperty('line-height', 0);

@@ -396,6 +396,14 @@ export let View = (function () {
                     this.setFoV(newFov);
                 }
             },
+            zoomFactor: {
+                get() {
+                    return this.wasm.getZoomFactor();
+                },
+                set(newZoomFactor) {
+                    this.setZoomFactor(newZoomFactor);
+                }
+            },
         });
     }
 
@@ -1542,10 +1550,9 @@ export let View = (function () {
                 return Math.exp(-delta * sensitivity);
             }
 
-            this.zoomFactor /= wheelToZoomFactor(step);
+            // The wheel step is applied once, by poll. Other callers set the camera directly.
+            zoom = this.zoomFactor / wheelToZoomFactor(step);
             this.zoomDelta -= step;
-
-            zoom = this.zoomFactor;
         }
 
         let pan = null;
@@ -1559,7 +1566,7 @@ export let View = (function () {
             this.pan = null;
         }
 
-        const { moving, needs_draw, has_pending, is_inerting, ra, dec, zoom_factor, fov_x, fov_y } = this.wasm.poll(elapsedTime, pan, zoom);
+        const { moving, needs_draw, has_pending, is_inerting, ra, dec, fov_x, fov_y } = this.wasm.poll(elapsedTime, pan, zoom);
         this.moving = moving;
         if (zoom) {
             this.computeNorder();
@@ -1579,7 +1586,6 @@ export let View = (function () {
         }
         let ra_ = ra < 0 ? ra + 360.0 : ra;
         this.viewCenter = { ra: ra_, dec };
-        this.zoomFactor = zoom_factor;
 
         // inertia run throttled position
         if (this.moving) {
@@ -2025,7 +2031,8 @@ export let View = (function () {
 
     // Called for touchmove events
     View.prototype.setZoomFactor = function(zoomFactor) {
-        //this.wasm.setZoomFactor(zoomFactor);
+        this.wasm.setZoomFactor(zoomFactor);
+        this.requestRedraw();
         this.updateZoomState();
     }
 

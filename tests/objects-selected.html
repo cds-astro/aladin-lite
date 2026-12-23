@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<body style="margin: 0">
+<div id="aladin-lite-div" style="width: 600px; height: 400px"></div>
+
+<script type="module">
+    import A from '../src/js/A.js';
+
+    // Aladin options can be given in the URL, e.g. ?opts={"manualSelection":true}
+    const opts = JSON.parse(new URLSearchParams(location.search).get('opts') || '{}');
+
+    A.init.then(() => {
+        const aladin = A.aladin('#aladin-lite-div', {
+            survey: new URL('../examples/data/hips/CDS_P_DSS2_color', location.href).href,
+            target: '83.5 8',
+            fov: 12,
+            log: false, // disable the log for the test
+            ...opts,
+        });
+
+        // Record the names of the objects of each objectsSelected event
+        window.events = [];
+        aladin.on('objectsSelected', (selection) => window.events.push(
+            selection.map((objs) => objs.map((o) => (o.data && o.data.name) || o.constructor.name))
+        ));
+
+        const cat = A.catalog({name: 'cat', sourceSize: 20, onClick: 'showTable'});
+        aladin.addCatalog(cat);
+        cat.addSources([
+            A.source(83.784490, 9.934156, {name: 'Meissa'}),
+            A.source(85.0, 6.0, {name: 'Betel'}),
+            A.source(81.282764, 6.349703, {name: 'Bellatrix'}),
+        ]);
+
+        const overlay = A.graphicOverlay({name: 'overlay'});
+        aladin.addOverlay(overlay);
+        overlay.add(A.polygon([[87, 9], [86, 9], [86, 10], [87, 10]]));
+
+        window.cat = cat;
+        window.aladin = aladin;
+    });
+</script>
+</body>
+</html>

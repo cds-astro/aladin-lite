@@ -546,6 +546,12 @@ export let Catalog = (function () {
         ) {
             this.sourceSize = this.shape.width;
             this._shapeIsImageOrCanvas = true;
+
+            // The size of an image is only known once it is loaded
+            const image = this.shape;
+            if (image instanceof Image && !image.naturalWidth) {
+                Utils.onImageLoaded(image, () => this.shape === image && this.updateShape());
+            }
         }
 
         if (typeof this.color === "function") {

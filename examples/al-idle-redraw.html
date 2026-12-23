@@ -1,0 +1,104 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Redraw of an idle view</title>
+</head>
+<body>
+<p>
+    Each button changes the view half a second after the click, once it is idle. Keep the mouse still: the change must appear by itself.<br>
+    If it only appears after "Force a redraw" (or a move of the view), the redraw is missing.
+</p>
+<div id="aladin-lite-div" style="width: 768px; height: 512px"></div>
+<div id="buttons" style="margin-top: 8px; width: 768px"></div>
+<p>Last call: <code id="last">none</code></p>
+
+<script type="module">
+    import A from '../src/js/A.js';
+
+    await A.init;
+
+    // The local HiPS only has the tiles of a small region, up to the order 5: stay in it
+    const [ra, dec] = [84.375, 0];
+
+    const aladin = A.aladin('#aladin-lite-div', {
+        survey: new URL('./data/hips/CDS_P_DSS2_color', location.href).href,
+        target: ra + ' ' + dec,
+        fov: 5,
+    });
+
+    // A layer using a custom colormap
+    aladin.addColormap('custom', ['black', 'white']);
+    aladin.getBaseImageLayer().setColormap('custom');
+
+    // One source at the center, a second catalog on its right, a circle around the center
+    const source = A.source(ra, dec);
+    const catalog = A.catalog({ name: 'source', color: 'yellow', sourceSize: 20 });
+    aladin.addCatalog(catalog);
+    catalog.addSources([source]);
+
+    const imageCatalog = A.catalog({ name: 'image shape', color: 'orange', sourceSize: 20 });
+    aladin.addCatalog(imageCatalog);
+    imageCatalog.addSources([A.source(ra - 1.5, dec)]);
+
+    const overlay = A.graphicOverlay({ name: 'circle', color: 'lime', lineWidth: 4 });
+    aladin.addOverlay(overlay);
+    overlay.add(A.circle(ra, dec, 0.8));
+
+    // A square of 30 px
+    const square = color => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 30;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 30, 30);
+        return canvas;
+    };
+
+    // An image which is loaded one second later
+    const slowImage = color => {
+        const image = new Image();
+        setTimeout(() => image.src = square(color).toDataURL(), 1000);
+        return image;
+    };
+
+    const colors = ['red', 'cyan', 'magenta', 'yellow'];
+    let clicks = 0;
+    const nextColor = () => colors[clicks++ % colors.length];
+
+    const calls = {
+        'source.setColor': () => source.setColor(nextColor()),
+        'source.setShape': () => source.setShape(source.shape === 'circle' ? 'cross' : 'circle'),
+        'source.setSize': () => source.setSize(source.size === 50 ? 20 : 50),
+        'source.setImage': () => source.setImage(square(nextColor())),
+        'source.setImage (loaded after 1 s)': () => source.setImage(slowImage(nextColor())),
+        'catalog.setShape (image loaded after 1 s)': () => imageCatalog.setShape(slowImage(nextColor())),
+        'overlay.removeAll': () => overlay.removeAll(),
+        'addOverlay with shapes': () => {
+            const color = nextColor();
+            const filled = A.graphicOverlay({ color, lineWidth: 4 });
+            filled.addFootprints([A.circle(ra, dec, 1 + 0.1 * (clicks % 5))]);
+            aladin.addOverlay(filled);
+        },
+        'addColormap with a name in use': () => aladin.addColormap('custom', ['black', nextColor()]),
+        'Force a redraw': () => aladin.view.requestRedraw(),
+    };
+
+    for (const [name, call] of Object.entries(calls)) {
+        const button = document.createElement('button');
+        button.textContent = name;
+        button.style.margin = '2px';
+        button.onclick = () => {
+            // The click itself redraws the view, wait for it to be idle again
+            setTimeout(() => {
+                document.getElementById('last').textContent = name;
+                call();
+            }, 500);
+        };
+        document.getElementById('buttons').append(button);
+    }
+
+    window.aladin = aladin;
+</script>
+</body>
+</html>

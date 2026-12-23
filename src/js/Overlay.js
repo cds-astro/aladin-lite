@@ -270,6 +270,8 @@ export let GraphicOverlay = (function() {
 
         this.view.overlays.push(this);
         this.view.insertOverlay(this, idx);
+
+        this.reportChange();
     };
 
     /**
@@ -281,6 +283,8 @@ export let GraphicOverlay = (function() {
         // TODO : RAZ de l'index
         //this.overlays = [];
         this.overlayItems = [];
+
+        this.reportChange();
     };
 
     GraphicOverlay.prototype.draw = function(ctx) {

@@ -3353,6 +3353,8 @@ aladin.displayFITS(
         });
 
         this.view.wasm.createCustomColormap(label, colors);
+        // a layer may already use a colormap of that name
+        this.view.requestRedraw();
 
         ALEvent.UPDATE_CMAP_LIST.dispatchedTo(this.aladinDiv, {
             cmaps: this.getListOfColormaps()

@@ -48,6 +48,8 @@
 * @property {string} [popupDesc=''] - Only for marker. The content of the popup.
 * @property {number} [useMarkerDefaultIcon=true] - Only for marker. Set to false to use the regular shape option from the catalog and not the specific marker shape.
 */
+import { Utils } from "./Utils";
+
 export let Source = (function() {
     // constructor
     let Source = function(ra, dec, data, options) {
@@ -166,10 +168,19 @@ export let Source = (function() {
 
     Source.prototype.setImage = function(image) {
         this.image = image;
+
+        // An image still loading is not drawn, redraw once it is available
+        if (image instanceof Image && !image.naturalWidth) {
+            Utils.onImageLoaded(image, () => this.catalog && this.catalog.reportChange());
+        }
+
+        this.catalog && this.catalog.reportChange();
     }
 
     Source.prototype.setShape = function(shape) {
         this.shape = shape;
+
+        this.catalog && this.catalog.reportChange();
     }
 
     Source.prototype.setColor = function(color) {
@@ -178,10 +189,14 @@ export let Source = (function() {
         if (this.footprint) {
             this.footprint.setColor(color);
         }
+
+        this.catalog && this.catalog.reportChange();
     }
 
     Source.prototype.setSize = function(size) {
         this.size = Math.max(size, 1.0);
+
+        this.catalog && this.catalog.reportChange();
     }
 
     /**

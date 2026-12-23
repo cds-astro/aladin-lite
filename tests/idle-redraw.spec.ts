@@ -140,6 +140,63 @@ for (const [name, change] of Object.entries({
     });
 }
 
+// A catalog and an overlay at the center of the view
+for (const [name, change] of Object.entries({
+    'source.setColor': ({ source }) => source.setColor('red'),
+    'source.setShape': ({ source }) => source.setShape('circle'),
+    'source.setSize': ({ source }) => source.setSize(50),
+    'source.setImage': ({ source, redSquare }) => source.setImage(redSquare),
+    'source.setImage with an image still loading': async ({ source, redSquare }) => {
+        const image = new Image();
+        source.setImage(image);
+        await new Promise(resolve => setTimeout(resolve, 300));
+        image.src = redSquare.toDataURL();
+        await image.decode();
+    },
+    'catalog.setShape with an image still loading': async ({ catalog, redSquare }) => {
+        const image = new Image();
+        catalog.setShape(image);
+        await new Promise(resolve => setTimeout(resolve, 300));
+        image.src = redSquare.toDataURL();
+        await image.decode();
+    },
+    'overlay.removeAll': ({ overlay }) => overlay.removeAll(),
+    'addOverlay with shapes': ({ A, aladin }) => {
+        const overlay = A.graphicOverlay({ color: 'cyan', lineWidth: 4 });
+        overlay.addFootprints([A.circle(85.25, -2.45, 0.5)]);
+        aladin.addOverlay(overlay);
+    },
+    'addColormap with a name in use': ({ aladin }) => aladin.addColormap('custom', ['red', 'blue']),
+})) {
+    test(name + ' redraws an idle view', async ({ page }) => {
+        await open(page);
+        await page.evaluate(async () => {
+            const { aladin } = window;
+            const { default: A } = await import('../src/js/A.js');
+            const catalog = A.catalog({ color: 'yellow', sourceSize: 20 });
+            const source = A.source(85.25, -2.45);
+            aladin.addCatalog(catalog);
+            catalog.addSources([source]);
+            const overlay = A.graphicOverlay({ color: 'lime', lineWidth: 4 });
+            aladin.addOverlay(overlay);
+            overlay.add(A.circle(85.25, -2.45, 0.3));
+            aladin.addColormap('custom', ['black', 'white']);
+            aladin.getBaseImageLayer().setColormap('custom');
+            const redSquare = document.createElement('canvas');
+            redSquare.width = redSquare.height = 30;
+            const ctx = redSquare.getContext('2d');
+            ctx.fillStyle = 'red';
+            ctx.fillRect(0, 0, 30, 30);
+            Object.assign(window, { A, catalog, source, overlay, redSquare });
+        });
+        const before = await idlePicture(page);
+        await page.evaluate(change, await page.evaluateHandle(() => window));
+        await expectCurrentPicture(page);
+        // The change is visible.
+        expect(before.equals(await idlePicture(page))).toBe(false);
+    });
+}
+
 test('setFrequency redraws an idle view of a HiPS cube', async ({ page }) => {
     await openGalacticCube(page, [5, 15, 25, 35]);
     await idlePicture(page);

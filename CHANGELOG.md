@@ -3,6 +3,7 @@
 ## Unreleased
 
 * [feat] Access the VO registry for HiPSes when the MOCServer is down. HiPSes in the registry are also available from the HiPS browser tool.
+* [fix] Redraw an idle view after `source.setColor/setShape/setSize/setImage`, `overlay.removeAll`, adding an overlay that already has shapes, redefining a colormap in use, and when the image used as a catalog shape is loaded
 
 ### What's Changed
 

@@ -95,6 +95,18 @@ Utils.normalizeWheel = function(event: WheelEvent) {
     return event.deltaY * scale;
 }
 
+// Call back once an image still loading can be drawn
+// Safari may fire load before the image is decoded and draws nothing in between
+Utils.onImageLoaded = function(image: HTMLImageElement, callback: () => void) {
+    image.addEventListener('load', () => {
+        if (image.decode) {
+            image.decode().then(callback, callback);
+        } else {
+            callback();
+        }
+    }, { once: true });
+}
+
 //Function.prototype.bind polyfill from
 //https://developer.mozilla.org/en/JavaScript/Reference/Global_Objects/Function/bind
 if (!Function.prototype.bind) {

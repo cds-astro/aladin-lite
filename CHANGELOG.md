@@ -3,6 +3,7 @@
 ## Unreleased
 
 * [feat] Access the VO registry for HiPSes when the MOCServer is down. HiPSes in the registry are also available from the HiPS browser tool.
+* [fix] al-coronelli example: use the tiles of orders 0 to 2 at large fields of view, instead of all the order 3 tiles
 
 ### What's Changed
 

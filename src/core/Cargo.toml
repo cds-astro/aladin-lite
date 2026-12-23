@@ -90,3 +90,11 @@ rpath = false
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
+
+# The wasm is given to init() as a gzip-compressed asset (see A.js): do not emit
+# the default URL to the uncompressed wasm, it would also be inlined in the bundle
+[package.metadata.wasm-pack.profile.release.wasm-bindgen]
+omit-default-module-path = true
+
+[package.metadata.wasm-pack.profile.dev.wasm-bindgen]
+omit-default-module-path = true

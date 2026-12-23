@@ -29,10 +29,11 @@
     "HiPS"
   ],
   "scripts": {
-    "wasm:npm": "wasm-pack build ./src/core --target web --release --out-name core -- --features webgl2",
-    "wasm:prod": "wasm-pack build ./src/core --target web --release --out-name core -- --features \"webgl2 minify_shaders\" && wasm-opt -Oz --strip-debug --strip-producers --dce -o src/core/pkg/core_bg.wasm src/core/pkg/core_bg.wasm",
-    "wasm:dev": "wasm-pack build ./src/core --target web --release --out-name core -- --features webgl2",
-    "wasm:dbg": "wasm-pack build --dev ./src/core --target web --out-name core -- --features=webgl2,dbg",
+    "wasm:npm": "wasm-pack build ./src/core --target web --release --out-name core -- --features webgl2 && npm run wasm:gzip",
+    "wasm:prod": "RUSTFLAGS=\"-Zunstable-options -Cpanic=immediate-abort\" wasm-pack build ./src/core --target web --release --out-name core -- --features \"webgl2 minify_shaders\" -Zbuild-std=std,panic_abort && wasm-opt -Oz --strip-debug --strip-producers --dce -o src/core/pkg/core_bg.wasm src/core/pkg/core_bg.wasm && npm run wasm:gzip",
+    "wasm:dev": "wasm-pack build ./src/core --target web --release --out-name core -- --features webgl2 && npm run wasm:gzip",
+    "wasm:dbg": "wasm-pack build --dev ./src/core --target web --out-name core -- --features=webgl2,dbg && npm run wasm:gzip",
+    "wasm:gzip": "node -e \"const fs=require('fs'),zlib=require('zlib');fs.writeFileSync('src/core/pkg/core_bg.wasm.gzip',zlib.gzipSync(fs.readFileSync('src/core/pkg/core_bg.wasm'),{level:9}))\"",
     "predeploy": "npm run build:prod && rm -rf aladin-lite*.tgz && npm pack",
     "deploy": "python3 deploy/deploy.py",
     "build:npm": "npm run wasm:npm && vite build",
@@ -55,6 +56,7 @@
   "devDependencies": {
     "@playwright/test": "^1.47.0",
     "docdash": "^2.0.2",
+    "fflate": "^0.8.4",
     "jsdoc": "^4.0.2",
     "rollup-plugin-visualizer": "^6.0.3",
     "vite": "^4.3.8",

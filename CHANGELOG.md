@@ -9,6 +9,8 @@
 * [fix] The polygon selection does not return the click on the finish button as a vertex
 * [fix] The web page is not visible anymore through the transparent pixels of a PNG HiPS
 * [fix] `HiPS.setTime` can be called without options, and with a time in JD
+* [fix] Touch screens: the view keeps following the fingers when one is lifted during a pinch, no move is lost when several come between two frames, pinching works with `lockNorthUp`, holding two fingers does not open the context menu, a cancelled touch stops the drag, a short drag does not take the speed of the previous one
+* [fix] Touch screens: a tap selects a source and calls `click` only once, for taps up to 800 ms
 
 ### What's Changed
 

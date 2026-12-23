@@ -1346,6 +1346,8 @@ impl App {
 
     pub(crate) fn press_left_button_mouse(&mut self) {
         self.dist_dragging = 0.0;
+        // The speed of the previous drag must not give inertia to this one
+        self.vel_history.clear();
         self.time_start_dragging = Time::now();
         self.dragging = true;
 

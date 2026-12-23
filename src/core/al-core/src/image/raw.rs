@@ -87,38 +87,23 @@ where
 
         let data = pixel_fill
             .as_ref()
-            .iter()
-            .cloned()
-            .cycle()
-            .take(size_buf)
-            .collect::<Vec<_>>()
+            .repeat(size_buf / T::NUM_CHANNELS)
             .into_boxed_slice();
 
         ImageBuffer::<T>::new(data, width, height, 1)
     }
 
+    /// Copy the `s` block of `src` into the block of the same size starting at row `d.x`
+    /// and column `d.y`, row by row
     pub fn tex_sub(&mut self, src: &Self, s: &ImageBufferView, d: &ImageBufferView) {
-        let mut di = d.x;
-        let mut dj = d.y;
+        let n = T::NUM_CHANNELS;
+        let (src_w, dst_w) = (src.width() as usize, self.width() as usize);
+        let row_len = s.w as usize * n;
 
-        for ix in s.x..(s.x + s.w) {
-            for iy in s.y..(s.y + s.h) {
-                let s_idx = ((iy * src.width() as i32) + ix) as usize;
-                let d_idx = ((di * self.width() as i32) + dj) as usize;
-
-                for i in 0..T::NUM_CHANNELS {
-                    let si = s_idx * T::NUM_CHANNELS + i;
-                    let di = d_idx * T::NUM_CHANNELS + i;
-                    let value = src.data[si];
-                    self.data[di] = value;
-                }
-
-                di += 1;
-                if di >= d.x + d.w {
-                    di = d.x;
-                    dj += 1;
-                }
-            }
+        for r in 0..s.h as usize {
+            let si = ((s.y as usize + r) * src_w + s.x as usize) * n;
+            let di = ((d.x as usize + r) * dst_w + d.y as usize) * n;
+            self.data[di..di + row_len].copy_from_slice(&src.data[si..si + row_len]);
         }
     }
 
@@ -179,5 +164,71 @@ where
     // The size of the image
     fn get_size(&self) -> (u32, u32, u32) {
         self.size
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ImageBuffer, ImageBufferView};
+    use crate::texture::format::RGBA8U;
+
+    // The former pixel by pixel copy
+    fn tex_sub_per_pixel(
+        dst: &mut ImageBuffer<RGBA8U>,
+        src: &ImageBuffer<RGBA8U>,
+        s: &ImageBufferView,
+        d: &ImageBufferView,
+    ) {
+        let (mut di, mut dj) = (d.x, d.y);
+        for ix in s.x..(s.x + s.w) {
+            for iy in s.y..(s.y + s.h) {
+                let s_idx = ((iy * src.width() as i32) + ix) as usize;
+                let d_idx = ((di * dst.width() as i32) + dj) as usize;
+                for i in 0..4 {
+                    dst.data[d_idx * 4 + i] = src.data[s_idx * 4 + i];
+                }
+                di += 1;
+                if di >= d.x + d.w {
+                    di = d.x;
+                    dj += 1;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tex_sub_copies_like_the_per_pixel_copy() {
+        let src_data = (0..27 * 29 * 64)
+            .map(|i| (i % 251) as u8)
+            .collect::<Vec<_>>();
+        let src = ImageBuffer::<RGBA8U>::new(src_data.into_boxed_slice(), 27 * 4, 29 * 4, 1);
+        let fill = [1, 2, 3, 4];
+        let mut expected = ImageBuffer::<RGBA8U>::allocate(&fill, 32, 32);
+        let mut copied = ImageBuffer::<RGBA8U>::allocate(&fill, 32, 32);
+        assert!(copied.data.chunks(4).all(|p| p == fill));
+
+        for (sx, sy, dx, dy) in [
+            (0, 0, 0, 0),
+            (12, 40, 8, 16),
+            (100, 108, 24, 0),
+            (4, 4, 0, 24),
+        ] {
+            let s = ImageBufferView {
+                x: sx,
+                y: sy,
+                w: 8,
+                h: 8,
+            };
+            let d = ImageBufferView {
+                x: dx,
+                y: dy,
+                w: 8,
+                h: 8,
+            };
+            tex_sub_per_pixel(&mut expected, &src, &s, &d);
+            copied.tex_sub(&src, &s, &d);
+        }
+
+        assert_eq!(copied.data, expected.data);
     }
 }

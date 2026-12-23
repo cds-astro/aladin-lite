@@ -42,11 +42,12 @@ impl From<query::Moc> for MOCRequest {
         let url_clone = url.clone();
 
         let window = web_sys::window().unwrap_abort();
-        let request = Request::new(async move {
+        let request = Request::new_shared(&url, async move |signal| {
             let mut opts = RequestInit::new();
             opts.method("GET");
             opts.mode(mode);
             opts.credentials(credentials);
+            opts.signal(Some(&signal));
 
             let request = web_sys::Request::new_with_str_and_init(&url_clone, &opts).unwrap_abort();
             let resp_value = JsFuture::from(window.fetch_with_request(&request)).await?;
@@ -69,7 +70,8 @@ impl From<query::Moc> for MOCRequest {
                 }
                 _ => Moc::Space(SpaceMoc::from_fits_raw_bytes(&bytes)?),
             })
-        });
+        })
+        .expect("Abort controller not well initialized");
 
         Self {
             //id,

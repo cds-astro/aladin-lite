@@ -267,6 +267,27 @@ impl CameraViewPort {
         }
     }
 
+    /// Several views can share the same WebGL context: set back the canvas size,
+    /// the viewport and the scissor of this view before drawing it
+    pub fn bind_viewport(&mut self) {
+        let canvas = self
+            .gl
+            .canvas()
+            .unwrap_abort()
+            .dyn_into::<web_sys::HtmlCanvasElement>()
+            .unwrap_abort();
+
+        // Resizing a canvas reallocates it, only do it when the size differs
+        if canvas.width() != self.width as u32 || canvas.height() != self.height as u32 {
+            canvas.set_width(self.width as u32);
+            canvas.set_height(self.height as u32);
+        }
+
+        self.gl
+            .viewport(0, 0, self.width as i32, self.height as i32);
+        self.recompute_scissor();
+    }
+
     fn recompute_scissor(&mut self) {
         // Clear all the screen before updating the scissor
         //self.gl.scissor(0, 0, self.width as i32, self.height as i32);

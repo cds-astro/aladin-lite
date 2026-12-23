@@ -93,7 +93,10 @@ impl From<query::Allsky> for AllskyRequest {
         let fits_params = Rc::new(Cell::new(None));
         let fits_params_cloned = fits_params.clone();
 
-        let request = Request::new_abortable(async move |signal| {
+        // The url, sizes and format the tiles are cut with: the requests of instances
+        // having the same key share one download and one cut
+        let key = format!("{url} {tile_size} {allsky_tile_size} {channel:?}");
+        let make_fut = async move |signal| {
             match channel {
                 PixelType::RGB8U => {
                     let allsky = query_allsky(&url_clone, credentials, signal).await?;
@@ -218,8 +221,13 @@ impl From<query::Allsky> for AllskyRequest {
                     }
                 }
             }
-        });
+        };
 
+        let request = match channel {
+            PixelType::RGB8U | PixelType::RGBA8U => Request::new_shared(&key, make_fut),
+            // The FITS parameters are given apart from the data: not shared
+            _ => Request::new_abortable(make_fut),
+        };
         let request = request.expect("Abort controller could not be initialized");
 
         Self {

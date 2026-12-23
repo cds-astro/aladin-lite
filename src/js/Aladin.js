@@ -2187,6 +2187,12 @@ export let Aladin = (function () {
             // 3/ It is an image survey.
             imageLayer = urlOrHiPSOrImage;
 
+            // A HiPS object is displayed by one instance: another instance gets a copy of it.
+            // The copy shares the properties, MOC and tiles requests of the original.
+            if (imageLayer instanceof HiPS && imageLayer.view && imageLayer.view !== this.view) {
+                imageLayer = new HiPS(...imageLayer.args);
+            }
+
             let cachedLayerOptions = hipsCache.get(imageLayer.id)
 
             if (!cachedLayerOptions) {

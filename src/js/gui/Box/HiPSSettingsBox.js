@@ -41,6 +41,7 @@ import { Form } from "../Widgets/Form.js";
 import { WidgetTogglerButton } from "../Button/Toggler.js";
  import { Layout } from "../Layout.js";
  import { Utils } from "../../Utils";
+ import { ActionButton } from "../Widgets/ActionButton.js";
 
  export class HiPSSettingsBox extends Box {
      // Constructor
@@ -55,7 +56,7 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
                 },
                 tooltip: {content: 'Contrast', position: {direction: 'bottom'}},
                 action: (e) => {
-                    const content = Layout.vertical([[self.selector, self.spectraBtn], self.luminositySettingsContent]);
+                    const content = Layout.vertical([[self.selector, self.spectraBtn], self.luminositySettingsContent, resetLuminosityBtn]);
                     self.update({content})
                 }
             },
@@ -88,7 +89,7 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
                 },
                 tooltip: {content: 'Cutouts', position: {direction: 'bottom'}},
                 action: (e) => {
-                    const content = Layout.vertical([[self.selector, self.spectraBtn], self.pixelSettingsContent]);
+                    const content = Layout.vertical([[self.selector, self.spectraBtn], self.pixelSettingsContent, resetCutsBtn]);
                     self.update({content})
                 }
             },
@@ -232,6 +233,27 @@ import { WidgetTogglerButton } from "../Button/Toggler.js";
                 cssStyle: { width: '7rem' }
             }]
         }); 
+
+        let resetLuminosityBtn = new ActionButton({
+            content: 'Reset',
+            tooltip: {content: 'Reset to the default values', position: {direction: 'bottom'}},
+            action() {
+                self.options.layer.setOptions({brightness: 0.0, saturation: 0.0, contrast: 0.0, gamma: 1.0})
+            }
+        });
+
+        let resetCutsBtn = new ActionButton({
+            content: 'Reset',
+            tooltip: {content: 'Reset the cuts to their default values', position: {direction: 'bottom'}},
+            action() {
+                const layer = self.options.layer;
+                if (layer.imgFormat === 'fits' || layer.imgFormat === 'fits.fz') {
+                    layer.setCuts(layer.defaultFitsMinCut, layer.defaultFitsMaxCut)
+                } else {
+                    layer.setCuts(0.0, 255.0)
+                }
+            }
+        });
 
         let colorSettingsContent = new Form({
             subInputs: [{

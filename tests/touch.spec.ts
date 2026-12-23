@@ -71,6 +71,22 @@ test('all the moves between two frames are applied', async ({ page }) => {
     expect(await followed(page)).toEqual([300, 250]);
 });
 
+test('the view stays under the mouse at a low framerate', async ({ page }) => {
+    await follow(page, [200, 200]);
+    await page.evaluate(async () => {
+        const send = (type, clientX, clientY) => window.aladin.view.catalogCanvas.dispatchEvent(
+            new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }));
+        send('mousedown', 200, 200);
+        // 4 moves per frame
+        for (let i = 1; i <= 20; i++) {
+            send('mousemove', 200 + 5 * i, 200 + 3 * i);
+            if (i % 4 === 0) await window.frames(1);
+        }
+        await window.frames();
+    });
+    expect(await followed(page)).toEqual([300, 260]);
+});
+
 test('a pinch zooms but does not rotate when the north is locked up', async ({ page }) => {
     const [ratio, rotation] = await page.evaluate(() => {
         window.aladin.lockNorthUp = true;

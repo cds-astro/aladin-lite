@@ -462,7 +462,6 @@ export let View = (function () {
         // make de line height at 0. This prevents the resize observer to infinitely
         // trigger over and over.
         this.aladinDiv.style.setProperty('line-height', 0);
-        Utils.cssScale = undefined;
 
         var computedWidth = Math.floor(parseFloat(this.aladinDiv.getBoundingClientRect().width)) || 1.0;
         var computedHeight = Math.floor(parseFloat(this.aladinDiv.getBoundingClientRect().height)) || 1.0;
@@ -904,8 +903,50 @@ export let View = (function () {
         }
 
         var touchStartTime;
+        var lastTouchTime = -Infinity;
+
+        // After a tap, browsers also send the mouse events for it
+        const isEmulatedMouse = (e) => {
+            return !e.type.startsWith('touch') && Date.now() - lastTouchTime < 500;
+        };
+
+        const cancelLongTouch = () => {
+            if (longTouchTimer) {
+                if (view.aladin.statusBar) {
+                    view.aladin.statusBar.removeMessage('opening-ctxmenu')
+                }
+                clearTimeout(longTouchTimer)
+                longTouchTimer = undefined;
+            }
+        };
+
+        const startPinch = ([t1, t2]) => {
+            const dx = t2.clientX - t1.clientX;
+            const dy = t2.clientY - t1.clientY;
+
+            view.pinchZoomParameters.isPinching = true;
+            view.pinchZoomParameters.initialZoomFactor = view.zoomFactor;
+            view.pinchZoomParameters.initialDistance = Math.max(Math.hypot(dx, dy), 1);
+
+            view.fingersRotationParameters.initialViewAngleFromCenter = view.wasm.getRotation();
+            view.fingersRotationParameters.initialFingerAngle = Math.atan2(dy, dx) * 180.0 / Math.PI;
+            view.fingersRotationParameters.rotationInitiated = false;
+        };
+
+        const startDragging = (xymouse) => {
+            view.dragCoo = xymouse;
+            view.dragPastCoo = xymouse;
+            view.dragging = true;
+            view.realDragging = false;
+            view.wasm.pressLeftMouseButton();
+        };
+
         Utils.on(view.viewDiv, "mousedown touchstart", function (e) {
             e.stopPropagation();
+
+            if (isEmulatedMouse(e)) {
+                return;
+            }
 
             view.requestRedraw();
 
@@ -967,36 +1008,29 @@ export let View = (function () {
 
             // zoom pinching
             if (e.type === 'touchstart' && e.targetTouches && e.targetTouches.length >= 2) {
-                view.dragging = false;
+                cancelLongTouch();
+                // This is not a tap
+                touchStartTime = undefined;
 
-                // Do not start the pinched rotation if the north up is locked
-                if (view.aladin.lockNorthUp === true) {
-                    return;
+                // The fingers do not pan anymore
+                view.dragging = false;
+                if (view.realDragging) {
+                    view.realDragging = false;
+                    view.throttledPositionChanged(false);
                 }
 
-
-                view.pinchZoomParameters.isPinching = true;
-                view.pinchZoomParameters.initialZoomFactor = view.zoomFactor;
-                view.pinchZoomParameters.initialDistance = Math.sqrt(Math.pow(e.targetTouches[0].clientX - e.targetTouches[1].clientX, 2) + Math.pow(e.targetTouches[0].clientY - e.targetTouches[1].clientY, 2));
-
-                view.fingersRotationParameters.initialViewAngleFromCenter = view.wasm.getRotation();
-                view.fingersRotationParameters.initialFingerAngle = Math.atan2(e.targetTouches[1].clientY - e.targetTouches[0].clientY, e.targetTouches[1].clientX - e.targetTouches[0].clientX) * 180.0 / Math.PI;
+                startPinch(e.targetTouches);
 
                 return;
             }
 
-            view.dragCoo = xymouse;
-            view.dragPastCoo = xymouse;
-
-            view.dragging = true;
+            startDragging(xymouse);
 
             view.aladin.contextMenu && view.aladin.contextMenu._hide()
 
             if (view.mode === View.PAN) {
                 view.setCursor('move');
             }
-
-            view.wasm.pressLeftMouseButton();
 
             if (view.mode === View.SELECT) {
                 view.selector.dispatch('mousedown', e)
@@ -1031,7 +1065,11 @@ export let View = (function () {
             }
         });
 
-        Utils.on(document, "mouseup touchend", function(e) {
+        Utils.on(document, "mouseup touchend touchcancel", function(e) {
+            // A finger is still on the view
+            if (e.touches && Array.from(e.touches).some(({target}) => target && view.viewDiv.contains(target))) {
+                return;
+            }
 
             var wasDragging = view.realDragging === true;
 
@@ -1054,6 +1092,10 @@ export let View = (function () {
 
         // reacting on 'click' rather on 'mouseup' is more reliable when panning the view
         Utils.on(view.viewDiv, "mouseup touchend touchcancel", function (e) {
+            if (isEmulatedMouse(e)) {
+                return;
+            }
+
             const xymouse = Utils.relMouseCoords(e);
             view.xy = xymouse
 
@@ -1069,27 +1111,23 @@ export let View = (function () {
             });
 
             if (e.type === 'touchend' || e.type === 'touchcancel') {
-                if (longTouchTimer) {
-                    if (view.aladin.statusBar) {
-                        view.aladin.statusBar.removeMessage('opening-ctxmenu')
+                lastTouchTime = Date.now();
+                cancelLongTouch();
+
+                if (view.pinchZoomParameters.isPinching) {
+                    // Continue with the fingers still on the view
+                    const touches = e.targetTouches;
+                    if (touches.length >= 2) {
+                        startPinch(touches);
+                    } else {
+                        view.pinchZoomParameters.isPinching = false;
+                        if (touches.length === 1) {
+                            startDragging(Utils.relMouseCoords({ currentTarget: view.viewDiv, changedTouches: touches }));
+                        }
                     }
-                    clearTimeout(longTouchTimer)
-                    longTouchTimer = undefined;
+
+                    return;
                 }
-            }
-
-            if ((e.type === 'touchend' || e.type === 'touchcancel') && view.pinchZoomParameters.isPinching) {
-                view.pinchZoomParameters.isPinching = false;
-                view.pinchZoomParameters.initialZoomFactor = view.pinchZoomParameters.initialDistance = undefined;
-
-                return;
-            }
-            if ((e.type === 'touchend' || e.type === 'touchcancel') && view.fingersRotationParameters.rotationInitiated) {
-                view.fingersRotationParameters.initialViewAngleFromCenter = undefined;
-                view.fingersRotationParameters.initialFingerAngle = undefined;
-                view.fingersRotationParameters.rotationInitiated = false;
-
-                return;
             }
 
             var wasDragging = view.realDragging === true;
@@ -1141,10 +1179,10 @@ export let View = (function () {
             if (!wasDragging || e.type === "touchend") {
                 if (e.type === "touchend") {
                     if (e.targetTouches && e.targetTouches.length == 0) {
-                        // Check if the user moved a lot or not
-                        // maybe check the time between the last touch start
+                        // A tap: neither a move nor a long touch
                         const elapsedTime = Date.now() - touchStartTime;
-                        if (elapsedTime < 100) {
+                        const moved = Math.hypot(xymouse.x - xystart.x, xymouse.y - xystart.y) > 10;
+                        if (elapsedTime < longTouchDuration && !moved) {
                             view.updateObjectsLookup();
                             if (view.selectionMode === View.SELECTION_MODE_SKEWER) {
                                 handleSkewerSelect(e, withModifierKey)
@@ -1244,12 +1282,8 @@ export let View = (function () {
             }
 
             if (e.type === 'touchmove' && xystart) {
-                if (longTouchTimer && dist > 100) {
-                    if (view.aladin.statusBar) {
-                        view.aladin.statusBar.removeMessage('opening-ctxmenu')
-                    }
-                    clearTimeout(longTouchTimer)
-                    longTouchTimer = undefined;
+                if (dist > 100) {
+                    cancelLongTouch();
                 }
             }
 
@@ -1294,12 +1328,14 @@ export let View = (function () {
                 return;
             }
 
-            if (e.type === 'touchmove' && view.pinchZoomParameters.isPinching && e.touches && e.touches.length >= 2) {
+            if (e.type === 'touchmove' && view.pinchZoomParameters.isPinching && e.targetTouches && e.targetTouches.length >= 2) {
                 // rotation
                 var currentFingerAngle = Math.atan2(e.targetTouches[1].clientY - e.targetTouches[0].clientY, e.targetTouches[1].clientX - e.targetTouches[0].clientX) * 180.0 / Math.PI;
                 var fingerAngleDiff = view.fingersRotationParameters.initialFingerAngle - currentFingerAngle;
+                // in [-180, 180]
+                fingerAngleDiff -= 360 * Math.round(fingerAngleDiff / 360);
                 // rotation is initiated when angle is equal or greater than 7 degrees
-                if (!view.fingersRotationParameters.rotationInitiated && Math.abs(fingerAngleDiff) >= 7) {
+                if (!view.aladin.lockNorthUp && !view.fingersRotationParameters.rotationInitiated && Math.abs(fingerAngleDiff) >= 7) {
                     view.fingersRotationParameters.rotationInitiated = true;
                     view.fingersRotationParameters.initialFingerAngle = currentFingerAngle;
                     fingerAngleDiff = 0;
@@ -1320,7 +1356,7 @@ export let View = (function () {
                 }
 
                 // zoom
-                const dist = Math.sqrt(Math.pow(e.touches[0].clientX - e.touches[1].clientX, 2) + Math.pow(e.touches[0].clientY - e.touches[1].clientY, 2));
+                const dist = Math.max(Math.hypot(e.targetTouches[0].clientX - e.targetTouches[1].clientX, e.targetTouches[0].clientY - e.targetTouches[1].clientY), 1);
                 const zoomFactor = view.pinchZoomParameters.initialZoomFactor * view.pinchZoomParameters.initialDistance / dist;
                 view.zoomFactor = zoomFactor;
 
@@ -1394,8 +1430,10 @@ export let View = (function () {
             view.realDragging = true;
 
             if (view.mode === View.PAN) {
+                // Several moves can come between two frames
+                const pending = view.pan && view.pan.s2 === view.dragCoo;
                 view.pan = {
-                    s1: view.dragCoo,
+                    s1: pending ? view.pan.s1 : view.dragCoo,
                     s2: xymouse
                 };
             }
@@ -1592,7 +1630,10 @@ export let View = (function () {
         // inertia run throttled position
         if (this.moving) {
             ALEvent.POSITION_CHANGED.dispatchedTo(this.aladin.aladinDiv, this.viewCenter);
-            this.throttledPositionChanged(!is_inerting);
+            // Neither a zoom, a rotation nor pointTo, which sends its own event
+            if (pan || is_inerting) {
+                this.throttledPositionChanged(pan !== null);
+            }
 
             if (this.spectraDisplayer && this.spectraDisplayer.snapped) {
                 this.spectraDisplayer.setCursorCenter(this.viewCenter)

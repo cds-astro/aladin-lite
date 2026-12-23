@@ -223,6 +223,8 @@ impl Layers {
 
         // The first layer or the background must be plot with no blending
         self.gl.disable(WebGl2RenderingContext::BLEND);
+        // and must keep the canvas opaque, otherwise its transparent pixels show the web page
+        self.gl.color_mask(true, true, true, false);
 
         // Check whether a hips to plot is allsky
         // if neither are, we draw a font
@@ -271,6 +273,7 @@ impl Layers {
             idx_start_layer = 0;
 
             self.gl.enable(WebGl2RenderingContext::BLEND);
+            self.gl.color_mask(true, true, true, true);
             blending_enabled = true;
         }
 
@@ -309,6 +312,7 @@ impl Layers {
 
             if !blending_enabled {
                 self.gl.enable(WebGl2RenderingContext::BLEND);
+                self.gl.color_mask(true, true, true, true);
                 blending_enabled = true;
             }
         }

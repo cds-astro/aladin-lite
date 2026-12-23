@@ -3,8 +3,21 @@
 ## Unreleased
 
 * [feat] Access the VO registry for HiPSes when the MOCServer is down. HiPSes in the registry are also available from the HiPS browser tool.
+* [fix] `positionChanged` gives `dragging: true` only while the user drags the view, and is not sent anymore on a zoom or a rotation
+* [fix] Each slice of a HiPS cube shows its own frame, from the first to the last one
+* [fix] Mouse position when the view is inside a container scaled with a CSS transform
+* [fix] The polygon selection does not return the click on the finish button as a vertex
+* [fix] The web page is not visible anymore through the transparent pixels of a PNG HiPS
+* [fix] `HiPS.setTime` can be called without options, and with a time in JD
+* [fix] The view stays under the mouse or the finger when panning at a low framerate: no move is lost when several come between two frames
+* [fix] Touch screens: the view keeps following the fingers when one is lifted during a pinch, pinching works with `lockNorthUp`, holding two fingers does not open the context menu, a cancelled touch stops the drag, a short drag does not take the speed of the previous one
+* [fix] Touch screens: a tap selects a source and calls `click` only once, for taps up to 800 ms
 
 ### What's Changed
+
+* `HiPS.getFrequencyWindow()` has been removed
+* The zoom buttons, `increaseZoom` and `decreaseZoom` zoom by a factor 1.82 instead of 1.4
+* The coordinate grid has fewer lines and a new label format
 
 ## Released
 

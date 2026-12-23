@@ -40,48 +40,32 @@ Utils.HTTPS_WHITELIST = ['alasky.u-strasbg.fr', 'alaskybis.u-strasbg.fr', 'alask
     'alasky.cds.unistra.fr', 'alaskybis.cds.unistra.fr', 'hips.astron.nl', 'jvo.nao.ac.jp',
     'archive.cefca.es', 'cade.irap.omp.eu', 'skies.esac.esa.int']
 
-Utils.cssScale = undefined
-
 Utils.relMouseCoords = function (event) {
-    //if (event.offsetX) {
-    //    return {x: event.offsetX, y: event.offsetY}
-    //} else {
-        if (!Utils.cssScale) {
-            var st = window.getComputedStyle(document.body, null)
-            var tr = st.getPropertyValue('-webkit-transform') ||
-                st.getPropertyValue('-moz-transform') ||
-                st.getPropertyValue('-ms-transform') ||
-                st.getPropertyValue('-o-transform') ||
-                st.getPropertyValue('transform')
-            var matrixRegex = /matrix\((-?\d*\.?\d+),\s*0,\s*0,\s*(-?\d*\.?\d+),\s*0,\s*0\)/
-            var matches = tr.match(matrixRegex)
-            if (matches) {
-                Utils.cssScale = parseFloat(matches[1])
-            } else {
-                Utils.cssScale = 1
-            }
-        }
-        var e = event
-        // http://www.jacklmoore.com/notes/mouse-position/
-        var target = e.currentTarget || e.target || e.srcElement
-        var style = target.currentStyle || window.getComputedStyle(target, null)
-        var borderLeftWidth = parseInt(style['borderLeftWidth'], 10)
-        var borderTopWidth = parseInt(style['borderTopWidth'], 10)
-        var rect = target.getBoundingClientRect()
+    var e = event
+    // http://www.jacklmoore.com/notes/mouse-position/
+    var target = e.currentTarget || e.target || e.srcElement
+    var style = target.currentStyle || window.getComputedStyle(target, null)
+    var borderLeftWidth = parseInt(style['borderLeftWidth'], 10)
+    var borderTopWidth = parseInt(style['borderTopWidth'], 10)
+    var rect = target.getBoundingClientRect()
 
-        var clientX = e.clientX
-        var clientY = e.clientY
+    var clientX = e.clientX
+    var clientY = e.clientY
 
-        if (e && e.changedTouches) {
-            clientX = e.changedTouches[0].clientX
-            clientY = e.changedTouches[0].clientY
-        }
+    if (e && e.changedTouches) {
+        clientX = e.changedTouches[0].clientX
+        clientY = e.changedTouches[0].clientY
+    }
 
-        var offsetX = clientX - borderLeftWidth - rect.left
-        var offsetY = clientY - borderTopWidth - rect.top
+    // rect is in screen pixels, a CSS transform on the target or any of its parents scales it
+    var scaleX = (rect.width / target.offsetWidth) || 1
+    // the div of the view has no height
+    var scaleY = (rect.height / target.offsetHeight) || scaleX
 
-        return {x: Math.round(offsetX / Utils.cssScale), y: Math.round(offsetY / Utils.cssScale)}
-    //}
+    var offsetX = (clientX - rect.left) / scaleX - borderLeftWidth
+    var offsetY = (clientY - rect.top) / scaleY - borderTopWidth
+
+    return {x: Math.round(offsetX), y: Math.round(offsetY)}
 }
 
 Utils.normalizeWheel = function(event: WheelEvent) {

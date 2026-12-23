@@ -71,6 +71,7 @@ import { Stack } from "./gui/Button/Stack.js";
 // features
 import { SettingsButton } from "./gui/Button/Settings";
 import { SimbadPointer } from "./gui/Button/SimbadPointer";
+import { MeasureDistance } from "./gui/Button/MeasureDistance";
 import { ColorPicker } from "./gui/Button/ColorPicker";
 import { GridEnabler } from "./gui/Button/GridEnabler";
 import { CooFrame } from "./gui/Input/CooFrame";
@@ -109,6 +110,8 @@ import { Polyline } from "./shapes/Polyline";
  * CSS class for that button is `aladin-fullScreen-control`
  * @property {boolean} [showSimbadPointerControl=false] - Whether to show the Simbad pointer control toolbar.
  * CSS class for that button is `aladin-simbadPointer-control`
+ * @property {boolean} [showMeasureControl=false] - Whether to show the angular distance measuring tool control.
+ * CSS class for that button is `aladin-measure-control`
  * @property {boolean} [showCooGridControl=false] - Whether to show the coordinate grid control toolbar.
  * CSS class for that button is `aladin-grid-control`
  * @property {boolean} [showSettingsControl=false] - Whether to show the settings control toolbar.
@@ -234,6 +237,7 @@ import { Polyline } from "./shapes/Polyline";
  * @property {Object} b - end point vertex
  * @property {number} [b.x] - x coo screen in pixels
  * @property {number} [b.y] - y coo screen in pixels
+ * @property {number} [distance] - angular distance between a and b in degrees, undefined if a or b is out of the projection
  */
 
 /**
@@ -689,6 +693,12 @@ export let Aladin = (function () {
             widgets["simbad"] = simbad
         }
 
+        // Add the angular distance measuring control
+        if (options.showMeasureControl) {
+            let measure = new MeasureDistance(this);
+            widgets["measure"] = measure;
+        }
+
         // Add the coo grid control
         if (options.showCooGridControl) {
             let grid = new GridEnabler(this);
@@ -802,6 +812,7 @@ export let Aladin = (function () {
         expandLayersControl: false,
         showFullscreenControl: true,
         showSimbadPointerControl: false,
+        showMeasureControl: false,
         showCooGridControl: false,
         showSettingsControl: false,
         showSelectionModeControl: false,

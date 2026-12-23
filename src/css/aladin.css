@@ -217,12 +217,12 @@
 
     border-top-left-radius: 0;
 
-    max-height: 30vh;
+    /* proportional to the Aladin Lite view height */
+    max-height: calc(0.3 * var(--aladin-height, 100vh));
     max-width: 100%;
 
     overflow: auto;
     white-space: nowrap;
-    max-height: 200px;
 
     overscroll-behavior: contain;
     scroll-behavior: auto;

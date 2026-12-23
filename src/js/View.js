@@ -469,6 +469,8 @@ export let View = (function () {
 
         this.width = Math.max(computedWidth, 1);
         this.height = Math.max(computedHeight, 1); // this prevents many problems when div size is equal to 0
+        // used by the CSS to size elements, e.g. the measurement table, relatively to the view
+        this.aladinDiv.style.setProperty('--aladin-height', this.height + 'px');
 
         this.cx = this.width / 2;
         this.cy = this.height / 2;

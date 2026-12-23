@@ -68,7 +68,18 @@ export class PolySelect extends FSM {
         }
 
         let click = (params) => {
+            // The click on the finish button is not a vertex
+            if (btn && btn.el.contains(params.target)) {
+                return;
+            }
+
             const coo = Utils.relMouseCoords(params)
+            // The release of the first click, if the mouse has not moved
+            const last = this.coos[this.coos.length - 1];
+            if (last && last.x === coo.x && last.y === coo.y) {
+                return;
+            }
+
             const firstClick = this.coos.length === 0;
             if (firstClick) {
                 // create a btn at the first click

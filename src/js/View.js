@@ -462,7 +462,6 @@ export let View = (function () {
         // make de line height at 0. This prevents the resize observer to infinitely
         // trigger over and over.
         this.aladinDiv.style.setProperty('line-height', 0);
-        Utils.cssScale = undefined;
 
         var computedWidth = Math.floor(parseFloat(this.aladinDiv.getBoundingClientRect().width)) || 1.0;
         var computedHeight = Math.floor(parseFloat(this.aladinDiv.getBoundingClientRect().height)) || 1.0;
@@ -1592,7 +1591,10 @@ export let View = (function () {
         // inertia run throttled position
         if (this.moving) {
             ALEvent.POSITION_CHANGED.dispatchedTo(this.aladin.aladinDiv, this.viewCenter);
-            this.throttledPositionChanged(!is_inerting);
+            // Neither a zoom, a rotation nor pointTo, which sends its own event
+            if (pan || is_inerting) {
+                this.throttledPositionChanged(pan !== null);
+            }
 
             if (this.spectraDisplayer && this.spectraDisplayer.snapped) {
                 this.spectraDisplayer.setCursorCenter(this.viewCenter)

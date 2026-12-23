@@ -954,7 +954,8 @@ export let HiPS = (function () {
             let fmax = 299792458.0 / this.emMin;
             let fmin = 299792458.0 / this.emMax;
 
-            let f = fmin + ((slice - 1 + 0.5) / (this.cubeDepth - 1)) * (fmax - fmin);
+            // slice goes from 0 to cubeDepth - 1
+            let f = fmin + (slice / Math.max(this.cubeDepth - 1, 1)) * (fmax - fmin);
 
             this.view.wasm.setQty(this.layer, f);
             this.view.requestRedraw();
@@ -1012,14 +1013,14 @@ export let HiPS = (function () {
      * @param {"mjd"|"us"|"jd"} [options.format="mjd"] - The unit of the time passed
      */
     HiPS.prototype.setTime = function(time, options) {
-        const format = options.format || "mjd";
+        const format = (options && options.format) || "mjd";
 
         let us;
         if (format === "mjd") {
             const jd = time + 2400000.5;
             us = jd * 86400000000.0;
         } else if (format === "jd") {
-            us = jd * 86400000000.0;
+            us = time * 86400000000.0;
         } else {
             us = time
         }
